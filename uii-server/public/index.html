@@ -458,6 +458,8 @@
   .users-scroll { overflow-x: auto; }
   /* Two areas: Spare Parts and Equipment */
   .area-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
+  /* Equipment is switched off */
+  #areaSw, #ordModeEquip { display: none !important; }
   .area-sw button { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 18px; border-radius: 16px; border: 2px solid var(--border); background: rgba(255,255,255,0.03); color: var(--muted); font-family: inherit; font-size: 19px; font-weight: 800; text-align: left; cursor: pointer; }
   .area-sw button .ic { font-size: 24px; }
   .area-sw button small { display: block; font-size: 12px; font-weight: 600; opacity: 0.85; }
@@ -7976,7 +7978,7 @@
   // ---- Two areas: Spare Parts (months, machines) and Equipment (its own lists and Transaction) ----
   function setArea(a, quiet) {
     if (!quiet) flushWrites();
-    area = a === "equip" ? "equip" : "parts";
+    area = "parts";   // Equipment is switched off: the site is Spare Parts only (its records stay in the data and the backup)
     try { localStorage.setItem(AREA_KEY, area); } catch (e) {}
     document.body.classList.toggle("area-equip", area === "equip");
     document.getElementById("areaParts").setAttribute("aria-pressed", area === "parts" ? "true" : "false");
@@ -8033,13 +8035,12 @@
     var savedMonth = localStorage.getItem(MONTH_KEY);
     if (MONTHS.indexOf(savedMonth) !== -1 && savedMonth <= CURRENT_MONTH) month = savedMonth;
     var savedView = localStorage.getItem(VIEW_KEY);
-    sideView = SIDE_KEYS.indexOf(savedView) !== -1 ? savedView : "";
+    sideView = SIDE_KEYS.indexOf(savedView) !== -1 && savedView !== "equip" ? savedView : "";
     SIDE_KEYS.forEach(function (k) {
       var t = localStorage.getItem(SIDE_TAB_KEY + k) || (k === "cons" ? localStorage.getItem(CONS_TAB_KEY) : "");
       if (SIDE[k].tabs.indexOf(t) !== -1) sideActive[k] = t;
     });
   } catch (e) {}
-  try { if (localStorage.getItem(AREA_KEY) === "equip") area = "equip"; } catch (e) {}
   setArea(area, true);
   try { if (localStorage.getItem(ORIGIN_KEY) === "loc") origin = "loc"; } catch (e) {}
   setOrigin(origin, true);
