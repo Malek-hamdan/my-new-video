@@ -771,7 +771,8 @@ function isMember(c, user) { return c.members.indexOf(user) >= 0; }
 function readsOf(user) { const r = load("chatreads").get(user); return { c: Object.assign({}, r && r.c), m: Object.assign({}, r && r.m) }; }
 function joinedAt(c, user) { return (c.joined && c.joined[user]) || 0; }
 function msgOut(m, c, me, seeSeen) {
-  const o = { id: m.id, chat: m.chat, from: m.from, ts: m.ts, text: m.text, reply: m.reply || null, part: m.part || null };
+  const o = { id: m.id, chat: m.chat, from: m.from, ts: m.ts, text: m.text, reply: m.reply || null, part: m.part || null,
+    photo: m.photo ? { id: m.photo.id, exp: m.photo.exp, gone: photoGone(load("chatphotos").get(m.photo.id)) } : null };
   if (m.from === me || seeSeen) {            // who has seen it: only the sender, and an admin
     const others = c.members.filter(x => x !== m.from); o.seen = {};
     for (const u of others) if (m.seen && m.seen[u]) o.seen[u] = m.seen[u];
@@ -803,6 +804,35 @@ function cleanText(v, max) {
   if (!t || t.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(t)) return null;
   return t;
 }
+// ---- photos in messages: files in DATA/photos, gone after 24 hours, never in the nightly backup ----
+const PHOTO_DIR = path.join(DATA, "photos"), PHOTO_MAX = 700 * 1024, PHOTO_TTL = (process.env.UII_PUSH_TEST === "1" && +process.env.UII_PHOTO_TTL_MS) || 24 * 3600e3, PHOTO_TOTAL = 300 * 1024 * 1024, PHOTO_ID = /^p[0-9a-f]{24}$/;
+function readRaw(req, max) {
+  return new Promise((ok, bad) => {
+    let n = 0; const parts = [];
+    if (parseInt(req.headers["content-length"] || "0", 10) > max) return bad(Object.assign(new Error("too big"), { code: 413 }));
+    req.on("data", c => { n += c.length; if (n > max) { bad(Object.assign(new Error("too big"), { code: 413 })); req.destroy(); } else parts.push(c); });
+    req.on("end", () => ok(Buffer.concat(parts)));
+    req.on("error", bad);
+  });
+}
+// what the file really is (from its first bytes), whatever the sender says
+function photoType(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 8 && b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.length > 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+  return "";
+}
+function photoGone(meta, now) { return !meta || meta.exp <= (now || Date.now()); }
+// expired photos, and photos uploaded but never sent (after an hour), are deleted
+function prunePhotos() {
+  if (isBroken("chatphotos")) return;
+  const now = Date.now();
+  for (const [id, m] of Array.from(load("chatphotos"))) {
+    if (m.exp > now && (m.chat || now - m.at < 3600e3)) continue;
+    try { fs.unlinkSync(path.join(PHOTO_DIR, id)); } catch (e) {}
+    commit("chatphotos", id);
+  }
+}
 const adminReadAt = new Map();
 async function handleChat(req, res, me, url, p) {
   const admin = can(me, "users"), name = me.username, sub = p.slice("/api/chat".length).replace(/^\//, "");
@@ -811,7 +841,31 @@ async function handleChat(req, res, me, url, p) {
   if (!messagesOn(me)) return send(res, 200, { on: false });
   const body = async () => { const b = await readBody(req, CHAT_BODY); return b && typeof b === "object" && !Array.isArray(b) ? b : null; };
   const getMethod = req.method === "GET", post = req.method === "POST";
-  if (isBroken("chats") || isBroken("chatreads") || isBroken("meta")) return send(res, 503, { code: "unavailable" });
+  if (isBroken("chats") || isBroken("chatreads") || isBroken("meta") || isBroken("chatphotos")) return send(res, 503, { code: "unavailable" });
+  if (sub === "upload" && post) {
+    if (overRate(name, "photo", 40, 3600e3)) return bad(429);
+    let buf; try { buf = await readRaw(req, PHOTO_MAX); } catch (e) { return send(res, e.code === 413 ? 413 : 400, { code: e.code === 413 ? "too_big" : "invalid_argument" }); }
+    const type = photoType(buf); if (!type) return bad();
+    let total = 0; for (const [, m] of load("chatphotos")) total += m.size || 0;
+    if (total + buf.length > PHOTO_TOTAL) { prunePhotos(); return send(res, 507, { code: "full" }); }
+    fs.mkdirSync(PHOTO_DIR, { recursive: true });
+    const pid = "p" + crypto.randomBytes(12).toString("hex"), now = Date.now(), file = path.join(PHOTO_DIR, pid);
+    const fd = fs.openSync(file + ".tmp", "w"); try { writeAll(fd, buf); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(file + ".tmp", file);
+    commit("chatphotos", pid, { by: name, type, size: buf.length, at: now, exp: now + PHOTO_TTL, chat: "" });
+    return send(res, 200, { photo: pid, exp: now + PHOTO_TTL });
+  }
+  const pm = sub.match(/^photo\/(p[0-9a-f]{24})$/);
+  if (pm && getMethod) {
+    const meta = load("chatphotos").get(pm[1]), c = meta && meta.chat ? load("chats").get(meta.chat) : null;
+    if (!meta || (!c && meta.by !== name)) return bad(404);
+    if (c && !isMember(c, name) && !admin) return bad(403);
+    if (photoGone(meta)) { prunePhotos(); return send(res, 404, { code: "expired" }); }
+    let buf; try { buf = fs.readFileSync(path.join(PHOTO_DIR, pm[1])); } catch (e) { return send(res, 404, { code: "expired" }); }
+    res.writeHead(200, { "Content-Type": meta.type, "Content-Length": buf.length, "Cache-Control": "private, max-age=3600",
+      "Content-Disposition": 'inline; filename="UII-photo.' + (meta.type === "image/png" ? "png" : meta.type === "image/webp" ? "webp" : "jpg") + '"' });
+    return res.end(buf);
+  }
 
   if (sub === "boot" && getMethod) {
     const mine = Array.from(load("chats").values()).filter(c => !c.deleted && isMember(c, name)).map(c => chatOut(c, name, admin, true))
@@ -911,21 +965,28 @@ async function handleChat(req, res, me, url, p) {
   if (act === "send" && post) {
     if (overRate(name, "msg", 60, 60e3) || overRate(name, "msgday", 1500, 86400e3)) return bad(429);
     const b = await body(); if (!b) return bad();
-    const text = cleanText(b.text, MSG_MAX); if (!text) return bad();
+    let photo = null;
+    if (b.photo !== undefined && b.photo !== null) {
+      const meta = typeof b.photo === "string" && PHOTO_ID.test(b.photo) ? load("chatphotos").get(b.photo) : null;
+      if (!meta || meta.by !== name || meta.chat || photoGone(meta)) return bad();
+      photo = { id: b.photo, exp: meta.exp };
+    }
+    const text = (b.text === "" || b.text == null) && photo ? "" : cleanText(b.text, MSG_MAX); if (text === null || (!text && !photo)) return bad();
     if (!c.members.some(u => u !== name && activePerson(u))) return bad();
     let reply = null, part = null;
     if (b.reply !== undefined && b.reply !== null) {
       if (typeof b.reply !== "string") return bad();
       const e = (chatIndex.get(id) || []).find(x => x.id === b.reply), src = e && e.ts >= joinedAt(c, name) ? getMsg(e) : null;
       if (!src) return bad();
-      reply = { id: src.id, from: src.from, text: src.text.slice(0, 120) };
+      reply = { id: src.id, from: src.from, text: src.text.slice(0, 120) || (src.photo ? "Photo" : "") };
     }
     if (b.part !== undefined && b.part !== null) {
       const pid = b.part && typeof b.part.id === "string" ? b.part.id : null, r = pid ? load("parts").get(pid) : null;
       if (!r) return bad();
       part = { id: pid, name: String(r.name || "").slice(0, 120), reference: String(r.reference || "").slice(0, 80), machine: String(r.machine || "").slice(0, 40), month: String(r.month || ""), quantity: String(r.quantity == null ? "" : r.quantity).slice(0, 12) };
     }
-    const ts = nextTs(), m = { id: ts + "-" + crypto.randomBytes(3).toString("hex"), chat: id, from: name, ts, text, reply, part, seen: {} };
+    const ts = nextTs(), m = { id: ts + "-" + crypto.randomBytes(3).toString("hex"), chat: id, from: name, ts, text, reply, part, photo, seen: {} };
+    if (photo) commit("chatphotos", photo.id, Object.assign({}, load("chatphotos").get(photo.id), { chat: id }));
     commit(monthOf(ts), m.id, m); indexMsg(m);
     const rd = load("chatreads").get(name) || { c: {}, m: {} }; commit("chatreads", name, { c: Object.assign({}, rd.c, { [id]: ts }), m: rd.m || {} });
     const to = new Set(c.members.concat(admins()));
@@ -1268,5 +1329,5 @@ async function makeAdmin() {
 }
 
 if (process.argv[2] === "make-admin") makeAdmin();
-else { openStore(); buildChatIndex(); pruneCopies(); pruneActivity(); setInterval(() => { try { shiftTick(); } catch (e) { console.error("[notify] " + e.message); } }, 60e3).unref(); setInterval(pruneCopies, 6 * 3600e3).unref(); setInterval(pruneActivity, 6 * 3600e3).unref();
+else { openStore(); buildChatIndex(); pruneCopies(); pruneActivity(); prunePhotos(); setInterval(() => { try { prunePhotos(); } catch (e) { console.error("[photos] " + e.message); } }, 600e3).unref(); setInterval(() => { try { shiftTick(); } catch (e) { console.error("[notify] " + e.message); } }, 60e3).unref(); setInterval(pruneCopies, 6 * 3600e3).unref(); setInterval(pruneActivity, 6 * 3600e3).unref();
   server.headersTimeout = 15e3; server.requestTimeout = 30e3; server.keepAliveTimeout = 5e3; server.maxConnections = 300; server.listen(PORT, "127.0.0.1", () => console.log("UII Parts on 127.0.0.1:" + PORT + ", data in " + DATA)); }

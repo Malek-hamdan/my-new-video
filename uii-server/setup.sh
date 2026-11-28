@@ -142,7 +142,7 @@ cat > /etc/cron.daily/uii-parts-backup <<'CRON'
 #!/bin/bash
 umask 077
 mkdir -p /var/backups/uii-parts && chmod 700 /var/backups/uii-parts
-tar czf /var/backups/uii-parts/data-$(date +%F).tgz --exclude=./lock -C /var/lib/uii-parts .
+tar czf /var/backups/uii-parts/data-$(date +%F).tgz --exclude=./lock --exclude=./photos -C /var/lib/uii-parts .
 find /var/backups/uii-parts -name 'data-*.tgz' -mtime +30 -delete
 CRON
 chmod 755 /etc/cron.daily/uii-parts-backup

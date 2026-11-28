@@ -57,7 +57,7 @@ fi
 say "3/7 Copy of the data and of the current version (so nothing is lost)"
 mkdir -p "$BAK"; chmod 700 "$BAK"
 chmod 600 "$BAK"/*.tgz 2>/dev/null || true
-tar czf "$BAK/before-update-$(date +%F-%H%M).tgz" --exclude=./lock -C "$DATA" .
+tar czf "$BAK/before-update-$(date +%F-%H%M).tgz" --exclude=./lock --exclude=./photos -C "$DATA" .
 find "$BAK" -name 'before-update-*.tgz' -mtime +60 -delete
 rm -rf "$PREV"; mkdir -p "$PREV"
 cp -a "$APP" "$PREV/app"
@@ -77,7 +77,7 @@ cat > "$R/etc/cron.daily/uii-parts-backup" <<'CRON'
 #!/bin/bash
 umask 077
 mkdir -p /var/backups/uii-parts && chmod 700 /var/backups/uii-parts
-tar czf /var/backups/uii-parts/data-$(date +%F).tgz --exclude=./lock -C /var/lib/uii-parts .
+tar czf /var/backups/uii-parts/data-$(date +%F).tgz --exclude=./lock --exclude=./photos -C /var/lib/uii-parts .
 find /var/backups/uii-parts -name 'data-*.tgz' -mtime +30 -delete
 CRON
 chmod 755 "$R/etc/cron.daily/uii-parts-backup"

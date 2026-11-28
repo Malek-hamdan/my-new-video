@@ -1703,6 +1703,20 @@
   .mp-m { max-width: 86%; }
 }
 @media print { .mp, .msg-btn { display: none !important; } }
+/* photos */
+.mp-cam { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; }
+.mp-pchip .mp-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex: none; }
+.mp-pchip span { flex: 1; min-width: 0; }
+.mp-ph { margin: 2px 0 4px; }
+.mp-ph.gone { padding: 10px 12px; border: 1px dashed var(--border, #d0d5dd); border-radius: 10px; color: var(--muted, #667085); font-size: 12.5px; font-style: italic; }
+.mp-img { display: block; max-width: min(260px, 100%); max-height: 320px; border-radius: 10px; cursor: zoom-in; background: var(--surface-2, #f2f4f7); }
+.mp-pexp { margin-top: 3px; font-size: 11px; opacity: .8; text-transform: none; letter-spacing: 0; color: inherit; font-weight: 400; }
+.mp-m.me .mp-pexp { color: rgba(255,255,255,.85); }
+.mp-view { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgba(8, 12, 20, .92); }
+.mp-vimg { max-width: 100%; max-height: calc(100% - 80px); object-fit: contain; border-radius: 8px; }
+.mp-vbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 13px; }
+.mp-vbar .mp-mini { color: #fff; border-color: rgba(255,255,255,.5); background: transparent; }
+@media print { .mp-view { display: none !important; } }
 </style>
 <style>
 /* Notifications window (server page only) */
@@ -8085,8 +8099,8 @@
   "use strict";
   var API = "/api/chat/";
   var S = { on: false, me: null, people: {}, chats: [], all: [], tab: "mine", cur: null, info: null, msgs: [], more: false,
-    readonly: false, pendPart: null, pendReply: null, open: false, es: null, features: null, around: 0 };
-  var panel, btn, badge, listEl, convEl, headEl, msgsEl, inputEl, sendBtn, partChip, replyBar, partBox, popEl, searchEl, tabsEl, adminEl;
+    readonly: false, pendPart: null, pendReply: null, pendPhoto: null, open: false, es: null, features: null, around: 0 };
+  var panel, btn, badge, listEl, convEl, headEl, msgsEl, inputEl, sendBtn, partChip, photoChip, replyBar, partBox, popEl, searchEl, tabsEl, adminEl;
   var baseTitle = document.title, readTimer = 0, searchTimer = 0, partTimer = 0;
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -8170,7 +8184,7 @@
     if (c.last) {
       var mine = c.last.from === S.me.username;
       if (mine && c.last.seen) { var st = statusOf(c.last); pv.appendChild(checks(st === "sent" ? 1 : 2, st === "all")); }
-      pv.appendChild(document.createTextNode((mine ? "You: " : (c.type === "group" || tab === "all" ? nameOf(c.last.from) + ": " : "")) + (c.last.part ? "[" + c.last.part.name + "] " : "") + c.last.text));
+      pv.appendChild(document.createTextNode((mine ? "You: " : (c.type === "group" || tab === "all" ? nameOf(c.last.from) + ": " : "")) + (c.last.part ? "[" + c.last.part.name + "] " : "") + (c.last.text || (c.last.photo ? "Photo" : ""))));
     } else pv.textContent = c.type === "group" ? chatMembersText(c) : "No messages yet";
     mid.appendChild(pv);
     var rt = el("div", "mp-rt");
@@ -8227,7 +8241,7 @@
   }
   function openChat(id, opts) {
     opts = opts || {};
-    S.cur = id; S.readonly = !!opts.readonly; S.pendReply = null; S.pendPart = null; S.around = opts.around || 0;
+    S.cur = id; S.readonly = !!opts.readonly; S.pendReply = null; S.pendPart = null; clearPhoto(); S.around = opts.around || 0;
     panel.classList.add("show-conv");
     var q = "c/" + encodeURIComponent(id) + "/messages?limit=40" + (opts.around ? "&before=" + (opts.around + 1) : "");
     return api("GET", q).then(function (r) {
@@ -8240,6 +8254,15 @@
   function isTouch() { return window.matchMedia && matchMedia("(hover: none)").matches; }
   function renderComposer() {
     convEl.classList.toggle("ro", S.readonly);
+    photoChip.textContent = ""; photoChip.hidden = !S.pendPhoto;
+    if (S.pendPhoto) {
+      if (S.pendPhoto.busy) photoChip.appendChild(el("span", null, "Preparing the photo\u2026"));
+      else {
+        var th = el("img", "mp-thumb"); th.src = S.pendPhoto.url; th.alt = "Photo to send"; photoChip.appendChild(th);
+        photoChip.appendChild(el("span", null, "Photo ready \u00B7 it is deleted 24 hours after sending"));
+      }
+      var px = el("button", "mp-x", "\u2715"); px.type = "button"; px.title = "Remove"; px.addEventListener("click", function () { clearPhoto(); renderComposer(); }); photoChip.appendChild(px);
+    }
     partChip.textContent = ""; replyBar.textContent = "";
     partChip.hidden = !S.pendPart; replyBar.hidden = !S.pendReply;
     if (S.pendPart) {
@@ -8248,7 +8271,7 @@
     }
     if (S.pendReply) {
       replyBar.appendChild(el("b", null, "Replying to " + (S.pendReply.from === S.me.username ? "yourself" : nameOf(S.pendReply.from))));
-      replyBar.appendChild(el("span", null, S.pendReply.text.slice(0, 100)));
+      replyBar.appendChild(el("span", null, (S.pendReply.text || (S.pendReply.photo ? "Photo" : "")).slice(0, 100)));
       var y = el("button", "mp-x", "✕"); y.type = "button"; y.title = "Cancel"; y.addEventListener("click", function () { S.pendReply = null; renderComposer(); }); replyBar.appendChild(y);
     }
   }
@@ -8258,6 +8281,75 @@
     c.appendChild(el("span", null, "Ref " + p.reference + " · " + p.machine + " · Available " + p.quantity));
     c.addEventListener("click", function () { closePanel(); if (window.uiiOpenPart) window.uiiOpenPart(p.month, p.id); });
     return c;
+  }
+  // ---------- photos: shrunk on the phone before sending, deleted by the server 24 hours later ----------
+  function leftText(exp) {
+    var h = (exp - Date.now()) / 3600e3;
+    return h <= 0 ? "Expired" : h < 1 ? "Expires in " + Math.max(1, Math.round(h * 60)) + " min" : "Expires in " + Math.floor(h) + " h";
+  }
+  function photoUrl(id) { return "/api/chat/photo/" + encodeURIComponent(id); }
+  function photoNode(m) {
+    var box = el("div", "mp-ph");
+    var gone = function () { box.textContent = ""; box.classList.add("gone"); box.appendChild(el("span", null, "Photo expired (photos are kept for 24 hours)")); };
+    if (m.photo.gone || m.photo.exp <= Date.now()) { gone(); return box; }
+    var img = el("img", "mp-img"); img.alt = "Photo"; img.loading = "lazy"; img.src = photoUrl(m.photo.id);
+    img.addEventListener("error", gone);
+    img.addEventListener("click", function () { viewPhoto(m); });
+    box.appendChild(img); box.appendChild(el("div", "mp-pexp", leftText(m.photo.exp)));
+    return box;
+  }
+  function viewPhoto(m) {
+    var ov = el("div", "mp-view"), bar = el("div", "mp-vbar");
+    var img = el("img", "mp-vimg"); img.alt = "Photo"; img.src = photoUrl(m.photo.id);
+    bar.appendChild(el("span", "mp-vexp", nameOf(m.from) + " \u00B7 " + hhmm(m.ts) + " \u00B7 " + leftText(m.photo.exp)));
+    var sv = el("button", "mp-send", "Save"); sv.type = "button"; sv.addEventListener("click", function () { savePhoto(m, sv); });
+    var cl = el("button", "mp-mini", "Close"); cl.type = "button";
+    var close = function () { ov.remove(); };
+    cl.addEventListener("click", close); ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    bar.appendChild(sv); bar.appendChild(cl); ov.appendChild(img); ov.appendChild(bar);
+    panel.appendChild(ov);
+  }
+  // Save: iPhone gets the Share sheet ("Save Image" puts it in Photos); elsewhere the file is downloaded
+  // (on Android it shows in the Gallery under Downloads; on a computer it is in Downloads)
+  function savePhoto(m, b) {
+    b.disabled = true;
+    fetch(photoUrl(m.photo.id), { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("gone"); return r.blob(); }).then(function (blob) {
+      var d = new Date(m.ts), ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+      var name = "UII-photo-" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-" + pad2(d.getHours()) + pad2(d.getMinutes()) + "." + ext;
+      var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var file = typeof File === "function" ? new File([blob], name, { type: blob.type }) : null;
+      if (ios && file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function () {});
+      var a = document.createElement("a"), u = URL.createObjectURL(blob);
+      a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    }).catch(function () { b.textContent = "Expired"; }).then(function () { b.disabled = false; });
+  }
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var g = cv.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, cv.width, cv.height);   // a see-through picture gets white, not black
+        g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        (function tryQ(q) {
+          cv.toBlob(function (b) { if (!b) return bad("This photo could not be prepared."); if (b.size > 300 * 1024 && q > 0.46) return tryQ(q - 0.1); ok(b); }, "image/jpeg", q);
+        })(0.76);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad("This file is not a photo."); };
+      img.src = url;
+    });
+  }
+  function clearPhoto() { if (S.pendPhoto && S.pendPhoto.url) URL.revokeObjectURL(S.pendPhoto.url); S.pendPhoto = null; }
+  function pickPhoto(file) {
+    if (!file || !S.cur || S.readonly) return;
+    clearPhoto(); S.pendPhoto = { busy: true }; renderComposer();
+    var keep = S.pendPhoto;
+    shrink(file).then(function (blob) {
+      return fetch("/api/chat/upload", { method: "POST", credentials: "same-origin", headers: { "X-UII": "1", "Content-Type": "image/jpeg" }, body: blob })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw (j.code === "full" ? "The photo space is full. Try again later." : j.code === "rate_limited" ? "Too many photos this hour." : "The photo could not be sent."); return j; }); })
+        .then(function (j) { if (S.pendPhoto !== keep) return; S.pendPhoto = { id: j.photo, exp: j.exp, url: URL.createObjectURL(blob) }; renderComposer(); sendBtn.disabled = false; });
+    }).catch(function (e) { if (S.pendPhoto !== keep) return; S.pendPhoto = null; renderComposer(); inputEl.placeholder = typeof e === "string" ? e : "The photo could not be sent."; setTimeout(function () { inputEl.placeholder = "Write a message"; }, 4000); });
   }
   function msgNode(m, prev, isLast) {
     var mine = m.from === S.me.username, c = S.info, grp = c.type === "group";
@@ -8269,7 +8361,8 @@
       q.addEventListener("click", function () { var t = msgsEl.querySelector('[data-id="' + m.reply.id.replace(/"/g, "") + '"]'); if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); t.classList.remove("hl"); void t.offsetWidth; t.classList.add("hl"); } });
       wrap.appendChild(q);
     }
-    wrap.appendChild(el("div", "mp-tx", m.text));
+    if (m.photo) wrap.appendChild(photoNode(m));
+    if (m.text) wrap.appendChild(el("div", "mp-tx", m.text));
     if (m.part) wrap.appendChild(partCard(m.part));
     var meta = el("div", "mp-t");
     meta.appendChild(document.createTextNode(hhmm(m.ts)));
@@ -8399,14 +8492,15 @@
 
   // ---------- sending, reading ----------
   function send() {
-    var text = inputEl.value.trim();
-    if (!text || !S.cur || S.readonly) return;
+    var text = inputEl.value.trim(), ph = S.pendPhoto && S.pendPhoto.id ? S.pendPhoto : null;
+    if ((!text && !ph) || !S.cur || S.readonly || (S.pendPhoto && S.pendPhoto.busy)) return;
     sendBtn.disabled = true;
     var body = { text: text };
+    if (ph) body.photo = ph.id;
     if (S.pendReply) body.reply = S.pendReply.id;
     if (S.pendPart) body.part = { id: S.pendPart.id };
     api("POST", "c/" + encodeURIComponent(S.cur) + "/send", body).then(function (r) {
-      inputEl.value = ""; autosize(); S.pendReply = null; S.pendPart = null; renderComposer();
+      inputEl.value = ""; autosize(); S.pendReply = null; S.pendPart = null; clearPhoto(); renderComposer();
       if (!S.msgs.some(function (m) { return m.id === r.msg.id; })) S.msgs.push(r.msg);
       if (S.around) { openChat(S.cur); } else { renderMsgs(); }
       refresh();
@@ -8531,8 +8625,16 @@
     partBox = el("div", "mp-pbox"); partBox.hidden = true; convEl.appendChild(partBox);
     replyBar = el("div", "mp-reply"); replyBar.hidden = true; convEl.appendChild(replyBar);
     partChip = el("div", "mp-chip"); partChip.hidden = true; convEl.appendChild(partChip);
+    photoChip = el("div", "mp-chip mp-pchip"); photoChip.hidden = true; convEl.appendChild(photoChip);
     var comp = el("div", "mp-comp"); convEl.appendChild(comp);
     var pb = el("button", "mp-mini", "+ Part"); pb.type = "button"; pb.addEventListener("click", openPartPicker); comp.appendChild(pb);
+    // the phone offers the camera or the gallery; a computer offers its files
+    var fileIn = el("input"); fileIn.type = "file"; fileIn.accept = "image/*"; fileIn.hidden = true; fileIn.className = "mp-file";
+    fileIn.addEventListener("change", function () { pickPhoto(fileIn.files && fileIn.files[0]); fileIn.value = ""; });
+    var cam = el("button", "mp-mini mp-cam"); cam.type = "button"; cam.title = "Take or attach a photo"; cam.setAttribute("aria-label", "Photo");
+    cam.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+    cam.addEventListener("click", function () { fileIn.click(); });
+    comp.appendChild(cam); comp.appendChild(fileIn);
     inputEl = el("textarea", "mp-ta"); inputEl.rows = 1; inputEl.placeholder = "Write a message"; inputEl.maxLength = 2000; comp.appendChild(inputEl);
     sendBtn = el("button", "mp-send", "Send"); sendBtn.type = "button"; comp.appendChild(sendBtn);
     inputEl.addEventListener("input", autosize);
