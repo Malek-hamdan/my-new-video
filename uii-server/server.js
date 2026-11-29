@@ -395,6 +395,12 @@ const NO = { err: "not_granted" }, BAD = { err: "invalid_argument" };
 function checkStock(me, coll, id, body, del, cur) {
   if (del) return can(me, "delete") || can(me, "backup") ? { body: null } : NO;
   if (full(me)) return { body: Object.assign({}, body, { _by: cur ? cur._by || "" : me.username }) };
+  // Correct quantity: only the number (and the logged number with it), either way, no movement needed
+  if (coll === "parts" && cur && can(me, "fixQty")) {
+    const ks = changedKeys(cur, body), q = wholeNum(body.quantity);
+    if (ks.length && ks.every(k => k === "quantity" || k === "loggedQty") && q !== null && q <= 1000000 && String(body.loggedQty) === String(body.quantity))
+      return { body: Object.assign({}, cur, { quantity: String(q), loggedQty: String(q) }) };
+  }
   if (waitsForOk(me)) {                                // their Receive / Transfer goes to an approver
     if (coll === "parts" && cur && can(me, "editRef")) {
       const ks = changedKeys(cur, body);
@@ -1319,7 +1325,7 @@ async function makeAdmin() {
   rl.close();
   if (p1.length < 8) { console.error("Too short."); process.exit(1); }
   if (p1 !== p2) { console.error("The two passwords are not the same."); process.exit(1); }
-  const perms = { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1 };
+  const perms = { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1, fixQty: 1 };
   if (isBroken("users")) { console.error("The accounts file cannot be read. Nothing was changed."); closeStore(); process.exit(1); }
   const cur = load("users").get(username) || {};
   commit("users", username, Object.assign({}, cur, { username, name, role: "admin", perms, active: true, created: cur.created || Date.now(), pw: pwMake(clientHash(username, p1)) }));

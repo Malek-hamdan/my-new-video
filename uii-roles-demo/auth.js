@@ -2,9 +2,9 @@
   // Demo only: the checks run in this page. The real version keeps them on a server.
   var PERMS = [["receive", "Receive"], ["transfer", "Transfer"], ["edit", "Edit all"], ["editRef", "Edit Reference"], ["delete", "Delete"],
     ["order", "Order parts"], ["export", "Export"], ["backup", "Backups"], ["activity", "Activity"], ["users", "Users"],
-    ["needsOk", "Needs approval"], ["approve", "Approves"]];
+    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"]];
   var PRESETS = {
-    admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1 } },
+    admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1, fixQty: 1 } },
     receiver: { label: "Storekeeper", perms: { receive: 1, transfer: 1, needsOk: 1 } },
     auditor: { label: "Auditor", perms: { editRef: 1, order: 1, "export": 1 } },
     viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } }
@@ -564,6 +564,8 @@
   }
   // from a notification: approve or reject one request (the month of its part is opened first)
   window.uiiPendHas = function (id) { return !!pend[id]; };
+  // Correct quantity: written in Activity (who, which part, from, to, why)
+  window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
     var d = pend[id];

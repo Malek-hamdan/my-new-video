@@ -987,11 +987,22 @@
   }
   th.col-num, td.col-num { width: 48px; text-align: center; padding-left: 12px; padding-right: 0; }
   th.col-qty { width: 8%; }
+  /* with the Correct-quantity pencil the column needs a little more room */
+  body.can-fixQty th.col-qty, body.can-edit th.col-qty { width: 11%; }
+  .qty-wrap .cell { min-width: 3.2em; }
   th.col-line { width: 9%; }
   th.col-min { width: 6%; }
   /* quantity: arrows to step, saved only with Enter */
   .qty-wrap { display: flex; align-items: center; gap: 4px; }
   .qty-wrap .cell { min-width: 0; flex: 1; }
+  .qty-fix { display: none; flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .qty-fix:hover { color: var(--text); border-color: var(--border-strong); }
+  body.can-fixQty .qty-fix, body.can-edit .qty-fix { display: inline-flex; align-items: center; justify-content: center; }
+  body.locked .qty-fix, body.readonly .qty-fix { display: none !important; }
+  .fix-card { max-width: 420px; }
+  .fix-now { font-size: 18px; font-weight: 700; margin: 6px 0 10px; }
+  .fix-l { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .fix-err { color: #c0392b; font-weight: 600; margin: 4px 0; }
   .stepper { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
   .stepper button { width: 22px; height: 17px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: rgba(255,255,255,0.04); color: var(--muted); font-size: 9px; line-height: 1; cursor: pointer; }
   .stepper button:hover { color: var(--text); border-color: var(--border-strong); background: rgba(255,255,255,0.08); }
@@ -4571,11 +4582,55 @@
         st.appendChild(btn);
       });
       wrap.appendChild(st);
+      // ✎ Correct quantity: fixes a wrong number without a transaction (shown to whoever may do it)
+      var fx = document.createElement("button");
+      fx.type = "button"; fx.className = "qty-fix"; fx.textContent = "\u270E"; fx.title = "Correct quantity (no transaction)"; fx.setAttribute("aria-label", "Correct quantity");
+      fx.addEventListener("click", function () { if (!ro()) openFixQty(findRow(row.id) || row); });
+      wrap.appendChild(fx);
       td.appendChild(wrap);
       return td;
     }
     td.appendChild(input);
     return td;
+  }
+  // ---- Correct quantity: a typing mistake is put right without a transaction; Activity says who and why ----
+  function openFixQty(row) {
+    var old = document.getElementById("fixDlg"); if (old) old.remove();
+    var now = parseInt(row.quantity, 10) || 0;
+    var dlg = document.createElement("div"); dlg.className = "confirm"; dlg.id = "fixDlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "fixTitle");
+    var card = document.createElement("div"); card.className = "confirm-card fix-card"; dlg.appendChild(card);
+    var h = document.createElement("strong"); h.id = "fixTitle"; h.textContent = "Correct quantity"; card.appendChild(h);
+    var who = document.createElement("p"); who.className = "muted-p"; who.textContent = (row.name || "(no name)") + (row.reference ? " \u00B7 Ref " + row.reference : "") + " \u00B7 " + row.machine; card.appendChild(who);
+    var cur = document.createElement("p"); cur.className = "fix-now"; cur.textContent = "Now: " + now; card.appendChild(cur);
+    var l1 = document.createElement("label"); l1.className = "fix-l"; l1.textContent = "Correct number";
+    var n = document.createElement("input"); n.type = "number"; n.min = "0"; n.step = "1"; n.inputMode = "numeric"; n.className = "tr-input"; n.id = "fixQty"; n.value = String(now); l1.appendChild(n); card.appendChild(l1);
+    var l2 = document.createElement("label"); l2.className = "fix-l"; l2.textContent = "Reason (optional)";
+    var why = document.createElement("input"); why.type = "text"; why.maxLength = 120; why.className = "tr-input"; why.id = "fixWhy"; why.placeholder = "e.g. typing mistake"; l2.appendChild(why); card.appendChild(l2);
+    var note = document.createElement("p"); note.className = "muted-p"; note.textContent = "No transaction is recorded. The change is written in Activity with your name."; card.appendChild(note);
+    var err = document.createElement("p"); err.className = "fix-err"; err.hidden = true; card.appendChild(err);
+    var acts = document.createElement("div"); acts.className = "dlg-actions";
+    var no = document.createElement("button"); no.type = "button"; no.className = "btn"; no.textContent = "Cancel";
+    var ok = document.createElement("button"); ok.type = "button"; ok.className = "btn btn-primary"; ok.textContent = "Save";
+    acts.appendChild(no); acts.appendChild(ok); card.appendChild(acts);
+    var close = function () { dlg.remove(); };
+    no.addEventListener("click", close);
+    dlg.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); if (e.key === "Enter") ok.click(); });
+    ok.addEventListener("click", function () {
+      var v = String(n.value).trim();
+      if (!/^\d+$/.test(v) || +v > 1000000) { err.textContent = "Type a whole number, 0 or more."; err.hidden = false; return; }
+      var to = parseInt(v, 10), r = findRow(row.id) || row, from = parseInt(r.quantity, 10) || 0;
+      if (to === from) { close(); return; }
+      r.quantity = String(to); r.loggedQty = r.quantity;          // no movement: what is logged follows the corrected number
+      clearTimeout(editTimers[r.id]); delete editTimers[r.id];
+      writeRow(r);
+      var inp = document.getElementById("f-" + r.id + "-quantity"); if (inp) { inp.value = r.quantity; markQty(inp, r); }
+      updateTotal(r); updateCounts();
+      if (window.uiiLogFix) window.uiiLogFix(r, from, to, why.value.trim());
+      setStatus("Quantity corrected: " + from + " \u2192 " + to + " (no transaction)", "saved");
+      close();
+    });
+    document.body.appendChild(dlg);
+    n.focus(); n.select();
   }
   function stepQty(input, row, d) {
     if (ro()) return;
@@ -6809,9 +6864,9 @@
   // The server checks the password and keeps the accounts; the page shows what each person may do.
   var PERMS = [["receive", "Receive"], ["transfer", "Transfer"], ["edit", "Edit all"], ["editRef", "Edit Reference"], ["delete", "Delete"],
     ["order", "Order parts"], ["export", "Export"], ["backup", "Backups"], ["activity", "Activity"], ["users", "Users"],
-    ["needsOk", "Needs approval"], ["approve", "Approves"]];
+    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"]];
   var PRESETS = {
-    admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1 } },
+    admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1, fixQty: 1 } },
     receiver: { label: "Storekeeper", perms: { receive: 1, transfer: 1, needsOk: 1 } },
     auditor: { label: "Auditor", perms: { editRef: 1, order: 1, "export": 1 } },
     viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } }
@@ -7369,6 +7424,8 @@
   }
   // from a notification: approve or reject one request (the month of its part is opened first)
   window.uiiPendHas = function (id) { return !!pend[id]; };
+  // Correct quantity: written in Activity (who, which part, from, to, why)
+  window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
     var d = pend[id];
