@@ -593,6 +593,10 @@
     .result .r-go { grid-column: 1 / -1; }
   }
   tbody tr.flash { animation: flash 1.6s ease; }
+  /* the part found with the search: stays marked */
+  tbody tr.found > td { background: rgba(255,214,102,0.28) !important; }
+  tbody tr.found > td:first-child { box-shadow: inset 4px 0 0 #e0a030; position: relative; }
+  tbody tr.found > td:first-child::after { content: "Found"; position: absolute; left: 6px; bottom: 2px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; color: #a8661b; text-transform: uppercase; }
   @keyframes flash { 0%, 40% { background: rgba(255,214,102,0.22); } 100% { background: transparent; } }
 
   /* Closed (past) months */
@@ -3216,17 +3220,28 @@
       resultsEl.appendChild(b);
     });
   }
+  // the part opened from the search stays marked (yellow, with a "Found" tag) until another one is opened
+  // or Escape is pressed
+  var foundId = "";
+  function clearFound() {
+    foundId = "";
+    rowsEl.querySelectorAll("tr.found").forEach(function (t) { t.classList.remove("found"); });
+  }
   function openPart(r) {
     if (!inOrigin(r)) setOrigin(r.local ? "loc" : "imp");
     if (r.month !== month) selectMonth(r.month);
     if (active !== r.machine) switchTo(r.machine);
+    clearFound();
+    foundId = r.id;
     var tr = rowsEl.querySelector('tr[data-id="' + r.id + '"]');
     if (!tr) return;
+    tr.classList.add("found");
     tr.scrollIntoView({ block: "center", behavior: "smooth" });
     tr.classList.remove("flash");
     void tr.offsetWidth;
     tr.classList.add("flash");
   }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && foundId && !document.querySelector(".confirm:not([hidden])")) clearFound(); });
   // used by the Messages panel (server page): open a part by its month and id
   window.uiiOpenPart = function (k, id) {
     if (k && k !== month) selectMonth(k);
@@ -4877,6 +4892,7 @@
       }, function () { askDeleteRow(row.id); }));
       tr.appendChild(act);
 
+      if (row.id === foundId) tr.classList.add("found");
       rowsEl.appendChild(tr);
       updateTotal(row, true);
 
