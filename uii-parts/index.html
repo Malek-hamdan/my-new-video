@@ -913,8 +913,12 @@
   body.signed-in:not(.can-edit) .watch-btn, body.signed-in:not(.can-edit) .wt-back { display: none !important; }
   .wt-empty { padding: 18px 4px; color: var(--muted); }
   .wt-scroll { overflow-x: auto; margin-top: 12px; }
-  .wt-t { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .wt-t th, .wt-t td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  .wt-t { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: auto; }
+  .wt-t th, .wt-t td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+  /* long names and references wrap inside their own column instead of running into the next one */
+  .wt-t td:nth-child(2), .wt-t td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; min-width: 140px; }
+  .wt-t td:nth-child(2) { max-width: 320px; }
+  .wt-t td:nth-child(3) { max-width: 220px; }
   .wt-t th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
   .wt-t td.c, .wt-t th:nth-child(n+4) { text-align: center; }
   body.sum-view table.wt-t { display: table !important; }
