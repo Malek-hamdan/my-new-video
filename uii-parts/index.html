@@ -2110,7 +2110,7 @@
     allParts = {}; allTx = {};
     (rows || []).forEach(function (r) {
       if (MACHINES.indexOf(r.machine) === -1) return;
-      var row = clean({ id: r.id || uid(), month: r.month, name: r.name, reference: r.reference, quantity: r.quantity, min: r.min, price: r.price, currency: r.currency, loggedQty: r.loggedQty, date: r.date, baseline: r.baseline, arrival: r.arrival, local: r.local, created: r.created }, r.machine);
+      var row = clean({ id: r.id || uid(), month: r.month, name: r.name, reference: r.reference, quantity: r.quantity, min: r.min, price: r.price, currency: r.currency, loggedQty: r.loggedQty, date: r.date, baseline: r.baseline, arrival: r.arrival, local: r.local, watch: r.watch, created: r.created }, r.machine);
       if (!allParts[row.month]) allParts[row.month] = emptyData();
       allParts[row.month][row.machine].push(row);
     });
@@ -5698,7 +5698,7 @@
     snap.docs.forEach(function (d) {
       var v = d.data() || {};
       if (MACHINES.indexOf(v.machine) === -1) return;
-      var row = clean({ id: d.id, month: v.month, name: v.name, reference: v.reference, quantity: v.quantity, min: v.min, price: v.price, currency: v.currency, loggedQty: v.loggedQty, date: v.date, baseline: v.baseline, arrival: v.arrival, local: v.local, created: v.created }, v.machine);
+      var row = clean({ id: d.id, month: v.month, name: v.name, reference: v.reference, quantity: v.quantity, min: v.min, price: v.price, currency: v.currency, loggedQty: v.loggedQty, date: v.date, baseline: v.baseline, arrival: v.arrival, local: v.local, watch: v.watch, created: v.created }, v.machine);
       // keep local text for rows with an edit still waiting to be sent
       var local = editTimers[d.id] && findRow(d.id);
       if (local) row = local;
