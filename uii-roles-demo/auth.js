@@ -565,6 +565,8 @@
   // from a notification: approve or reject one request (the month of its part is opened first)
   window.uiiPendHas = function (id) { return !!pend[id]; };
   // Correct quantity: written in Activity (who, which part, from, to, why)
+  // Watch: moving a part off its machine list (or back) is written in Activity
+  window.uiiLogWatch = function (r, on) { logAct(on ? "Moved to Watch" : "Moved back from Watch", partLabel(r), "", ""); };
   window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {

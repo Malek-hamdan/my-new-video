@@ -1006,6 +1006,21 @@
   .qty-wrap .cell { min-width: 0; flex: 1; }
   .qty-fix { display: none; flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
   .qty-fix:hover { color: var(--text); border-color: var(--border-strong); }
+  .watch-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: 4px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; }
+  .watch-btn:hover { color: var(--text); border-color: var(--border); }
+  body.locked .watch-btn, body.readonly .watch-btn { display: none; }
+  body.signed-in:not(.can-edit) .watch-btn, body.signed-in:not(.can-edit) .wt-back { display: none !important; }
+  .wt-empty { padding: 18px 4px; color: var(--muted); }
+  .wt-scroll { overflow-x: auto; margin-top: 12px; }
+  .wt-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .wt-t th, .wt-t td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  .wt-t th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .wt-t td.c, .wt-t th:nth-child(n+4) { text-align: center; }
+  body.sum-view table.wt-t { display: table !important; }
+  .wt-t thead, .wt-t thead th, .wt-t thead tr { position: static !important; top: auto !important; }
+  .wt-t td.wt-used { color: #1e7b45; font-weight: 700; }
+  .wt-t td.wt-not { color: var(--muted); }
+  .wt-back { padding: 5px 10px; font-size: 13px; }
   body.can-fixQty .qty-fix, body.can-edit .qty-fix { display: inline-flex; align-items: center; justify-content: center; }
   body.locked .qty-fix, body.readonly .qty-fix { display: none !important; }
   .fix-card { max-width: 420px; }
@@ -2332,7 +2347,9 @@
   var CUR_KEY = "uiip-spare-parts-currency";
   var TX = "Transaction";
   var SUM = "Summary";
-  var TABS = MACHINES.concat([TX, SUM]);
+  // Watch: parts taken off their machine list to see whether they are still used (never in the Excel files)
+  var WATCH = "Watch";
+  var TABS = MACHINES.concat([TX, SUM, WATCH]);
 
   // data[machine] = [{id, machine, name, reference, quantity, loggedQty, date, created}]
   // loggedQty is the stock level the last transaction left the part at.
@@ -2360,7 +2377,7 @@
     if (!allTx[month]) allTx[month] = [];
     sheet = allParts[month];
     data = {};
-    MACHINES.forEach(function (m) { data[m] = sheet[m].filter(inOrigin); });
+    MACHINES.forEach(function (m) { data[m] = sheet[m].filter(function (r) { return inOrigin(r) && !r.watch; }); });
     txList = allTx[month];
   }
   var active = MACHINES[0];
@@ -2411,6 +2428,8 @@
       baseline: !!r.baseline,
       arrival: !!r.arrival,
       local: !!r.local,
+      // when it was put on the Watch list (0 = on its machine list)
+      watch: Number(r.watch) > 0 ? Number(r.watch) : 0,
       created: Number(r.created) || 0
     };
   }
@@ -2443,7 +2462,7 @@
   }
 
   function rowBody(r) {
-    return { month: r.month, machine: r.machine, name: r.name, reference: r.reference, quantity: r.quantity, min: r.min, price: r.price, currency: r.currency, loggedQty: r.loggedQty, date: r.date, baseline: r.baseline, arrival: r.arrival, local: !!r.local, created: r.created };
+    return { month: r.month, machine: r.machine, name: r.name, reference: r.reference, quantity: r.quantity, min: r.min, price: r.price, currency: r.currency, loggedQty: r.loggedQty, date: r.date, baseline: r.baseline, arrival: r.arrival, watch: r.watch || 0, local: !!r.local, created: r.created };
   }
   function txBody(t) {
     return { partId: t.partId, month: t.month, machine: t.machine, name: t.name, reference: t.reference, change: t.change, after: t.after, line: t.line || "", date: t.date, ts: t.ts, source: t.source || "", slip: t.slip || "", time: t.time || "", me: t.me || "", by: t.by || "", to: t.to || "", local: !!t.local };
@@ -2999,7 +3018,7 @@
       }
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "tab" + (m === TX || m === SUM ? " tx" : "");
+      b.className = "tab" + (m === TX || m === SUM || m === WATCH ? " tx" : "");
       b.id = "tab-" + m;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", m === active ? "true" : "false");
@@ -3079,7 +3098,7 @@
   window.addEventListener("popstate", function () { if (navStack.length) navBack(); });
 
   function tabCount(m) {
-    return m === TX ? partsTx().length : m === SUM ? "" : data[m].length;
+    return m === TX ? partsTx().length : m === SUM ? "" : m === WATCH ? watchList().length : data[m].length;
   }
 
   // The nearest earlier month that has parts, for filling an empty month
@@ -3115,7 +3134,7 @@
       allParts[src][m].filter(hasContent).forEach(function (r) {
         // the copied quantity is this month's starting stock, so it is already "logged"
         var row = clean({ id: uid(), month: month, name: r.name, reference: r.reference, quantity: r.quantity, min: r.min, price: r.price, currency: r.currency,
-          loggedQty: r.quantity, date: "", baseline: false, arrival: false, local: r.local, created: t++ }, m);
+          loggedQty: r.quantity, date: "", baseline: false, arrival: false, local: r.local, watch: r.watch || 0, created: t++ }, m);
         sheet[m].push(row);
         copied.push(row);
       });
@@ -3235,10 +3254,11 @@
   function openPart(r) {
     if (!inOrigin(r)) setOrigin(r.local ? "loc" : "imp");
     if (r.month !== month) selectMonth(r.month);
-    if (active !== r.machine) switchTo(r.machine);
+    var target = r.watch ? WATCH : r.machine;
+    if (active !== target) switchTo(target);
     clearFound();
     foundId = r.id;
-    var tr = rowsEl.querySelector('tr[data-id="' + r.id + '"]');
+    var tr = r.watch ? document.querySelector('#summary tr[data-id="' + r.id + '"]') : rowsEl.querySelector('tr[data-id="' + r.id + '"]');
     if (!tr) return;
     tr.classList.add("found");
     tr.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -3271,7 +3291,7 @@
     return dup;
   }
   function markDuplicates() {
-    if (active === TX || active === SUM) return 0;
+    if (active === TX || active === SUM || active === WATCH) return 0;
     var dup = duplicateIds();
     data[active].forEach(function (r) {
       var el = document.getElementById("f-" + r.id + "-reference");
@@ -3291,7 +3311,7 @@
       var c = document.querySelector("#tab-" + m + " .count");
       if (c) c.textContent = tabCount(m);
     });
-    if (active === TX || active === SUM) return;
+    if (active === TX || active === SUM || active === WATCH) return;
     var n = data[active].length;
     metaEl.textContent = monthLabel(month) + " \u00B7 " + n + (n === 1 ? " part" : " parts");
     var d = markDuplicates();
@@ -4446,7 +4466,7 @@
   function updatePartsSum() {
     var box = document.getElementById("partsSum");
     if (!box) return;
-    var rows = sideView || active === TX || active === SUM ? null : data[active];
+    var rows = sideView || active === TX || active === SUM || active === WATCH ? null : data[active];
     if (!rows || !rows.length) { box.hidden = true; return; }
     var low = 0, bag = {};
     rows.forEach(function (r) {
@@ -4652,6 +4672,73 @@
     document.body.appendChild(dlg);
     n.focus(); n.select();
   }
+  // ---- Watch: parts taken off their machine list to see whether they are still used ----
+  // a movement of a part that is on Watch in that month (left out of the Excel files)
+  function onWatch(k, t) { var p = partIn(k, t.partId); return !!(p && p.watch); }
+  function watchList() {
+    var out = [];
+    MACHINES.forEach(function (m) { (sheet[m] || []).forEach(function (r) { if (r.watch && inOrigin(r) && hasContent(r)) out.push(r); }); });
+    return out.sort(function (a, b) { return a.watch - b.watch; });
+  }
+  function setWatch(r, on) {
+    if (!r || ro()) return;
+    r.watch = on ? Date.now() : 0;
+    clearTimeout(editTimers[r.id]); delete editTimers[r.id];
+    writeRow(r);
+    if (window.uiiLogWatch) window.uiiLogWatch(r, on);
+    openSheet(); renderRows(); updateCounts();
+    setStatus(on ? (r.name || r.reference || "Part") + " moved to Watch" : (r.name || r.reference || "Part") + " is back on " + r.machine, "saved");
+  }
+  // Transfers out of this part (same machine, same Reference, or same name without one) since it was put on Watch
+  function watchUse(r) {
+    var key = function (x) { return String(x.reference || "").trim().toUpperCase() || "N:" + String(x.name || "").trim().toUpperCase(); }, k = key(r), n = 0, pcs = 0, last = "";
+    Object.keys(allTx).forEach(function (mk) {
+      (allTx[mk] || []).forEach(function (t) {
+        if (t.source || t.machine !== r.machine || t.change >= 0 || (t.ts || 0) < r.watch) return;
+        var p = partIn(mk, t.partId);
+        if (key(p || t) !== k) return;
+        n++; pcs -= t.change; if (txDate(t) > last) last = txDate(t);
+      });
+    });
+    return { n: n, pcs: pcs, last: last };
+  }
+  function renderWatch() {
+    var box = document.getElementById("summary"), list = watchList();
+    titleEl.textContent = WATCH + originLabel();
+    metaEl.textContent = monthLabel(month) + " \u00B7 " + list.length + (list.length === 1 ? " part" : " parts") + " on Watch";
+    box.innerHTML = "";
+    var card = document.createElement("div"); card.className = "score wt";
+    var head = document.createElement("div"); head.className = "sc-head";
+    head.innerHTML = '<div><div class="sc-eyebrow">Watch</div><div class="sc-title">Parts taken off their machine list, to see whether they are still used</div></div><div class="sc-basis">Transfer and Receive still work on them<br>They are not in the Excel files</div>';
+    card.appendChild(head);
+    if (!list.length) {
+      var em = document.createElement("div"); em.className = "wt-empty";
+      em.textContent = "Nothing on Watch. On a machine list, press the eye next to a part to move it here.";
+      card.appendChild(em); box.appendChild(card); return;
+    }
+    var sc = document.createElement("div"); sc.className = "wt-scroll";
+    var t = document.createElement("table"); t.className = "wt-t";
+    t.innerHTML = "<thead><tr><th>Machine</th><th>Name</th><th>Reference</th><th>Quantity</th><th>On Watch since</th><th>Taken out since</th><th>Last used</th><th></th></tr></thead>";
+    var tb = document.createElement("tbody");
+    list.forEach(function (r) {
+      var u = watchUse(r), tr = document.createElement("tr"), d = new Date(r.watch);
+      tr.setAttribute("data-id", r.id);
+      [r.machine, r.name || "\u2014", r.reference || "\u2014", r.quantity || "0",
+        pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(),
+        u.n ? u.n + (u.n === 1 ? " time" : " times") + " \u00B7 " + u.pcs + " pcs" : "Not used",
+        u.last ? u.last.slice(8, 10) + "/" + u.last.slice(5, 7) + "/" + u.last.slice(0, 4) : "\u2014"].forEach(function (v, i) {
+        var td = document.createElement("td"); td.textContent = v; if (i >= 3) td.className = "c"; if (i === 5) td.className = "c " + (u.n ? "wt-used" : "wt-not"); tr.appendChild(td);
+      });
+      var td = document.createElement("td"); td.className = "c";
+      var back = document.createElement("button"); back.type = "button"; back.className = "btn wt-back"; back.textContent = "Move back";
+      back.title = "Put it back on " + r.machine;
+      back.addEventListener("click", function () { setWatch(findRow(r.id) || r, false); });
+      td.appendChild(back); tr.appendChild(td);
+      if (r.id === foundId) tr.classList.add("found");
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); sc.appendChild(t); card.appendChild(sc); box.appendChild(card);
+  }
   function stepQty(input, row, d) {
     if (ro()) return;
     input.value = String(Math.max(0, (parseInt(input.value, 10) || 0) + d));
@@ -4847,10 +4934,11 @@
     panelEl.setAttribute("aria-labelledby", "tab-" + active);
     updateLockBar();
     document.body.classList.toggle("tx-view", active === TX);
-    document.body.classList.toggle("sum-view", active === SUM);
-    document.getElementById("summary").hidden = active !== SUM;
+    document.body.classList.toggle("sum-view", active === SUM || active === WATCH);
+    document.getElementById("summary").hidden = active !== SUM && active !== WATCH;
     updatePartsSum();
     if (active === SUM) { renderSummary(); return; }
+    if (active === WATCH) { renderWatch(); return; }
     if (active === TX) { renderTransactions(); return; }
     document.getElementById("thead").innerHTML = MACHINE_HEAD;
     emptyEl.querySelector("strong").textContent = "No parts yet";
@@ -4891,6 +4979,11 @@
 
       var act = document.createElement("td");
       act.className = "col-act";
+      var wb = document.createElement("button");
+      wb.type = "button"; wb.className = "watch-btn"; wb.title = "Move to Watch: off this list, to see whether it is still used"; wb.setAttribute("aria-label", "Move to Watch");
+      wb.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+      wb.addEventListener("click", function () { if (!ro()) setWatch(findRow(row.id) || row, true); });
+      act.appendChild(wb);
       act.appendChild(deleteButton("Delete row " + (i + 1), function () {
         var cur = findRow(row.id) || row;
         return (cur.name + cur.reference + cur.quantity + cur.price + cur.date).trim() !== "";
@@ -5050,7 +5143,7 @@
       row.hidden = false;
       // spare parts of the open month, then Used parts
       var all = trState.machine === "All", pool = [];
-      MACHINES.forEach(function (m) { if (all || trState.machine === m) (data[m] || []).forEach(function (r) { if (hasContent(r)) pool.push({ kind: "part", r: r }); }); });
+      MACHINES.forEach(function (m) { if (all || trState.machine === m) (sheet[m] || []).forEach(function (r) { if (inOrigin(r) && hasContent(r)) pool.push({ kind: "part", r: r }); }); });   // Watch parts too
       sideLists.used.forEach(function (r) { if (((all && r.machine !== "Other") || trState.machine === r.machine) && sideHasContent("used", r)) pool.push({ kind: "used", r: r }); });
       // Other: things that belong to no machine (Used parts \u00B7 Other, and all Equipment)
       // Equipment area: only equipment; Spare Parts never lists it
@@ -6051,6 +6144,7 @@
 
     if (active === TX || (sideView === "equip" && eqTx)) { openSheet(); if (sideView) { if (eqTx) renderRows(); } else renderTransactions(); return; }
     if (active === SUM) { openSheet(); renderSummary(); updateCounts(); return; }
+    if (active === WATCH) { openSheet(); renderWatch(); updateCounts(); return; }
     var before = data[active].map(function (r) { return r.id; }).join(",");
     openSheet();
     var after = data[active].map(function (r) { return r.id; }).join(",");
@@ -6091,7 +6185,7 @@
     fixSlipClash();
     renderMonths();
     if (sideView) { if (sideView === "equip" && eqTx) renderRows(); else updateCounts(); }
-    else if (active === TX) renderTransactions(); else if (active === SUM) { renderSummary(); updateCounts(); } else updateCounts();
+    else if (active === TX) renderTransactions(); else if (active === SUM) { renderSummary(); updateCounts(); } else if (active === WATCH) { renderWatch(); updateCounts(); } else updateCounts();
   }
 
   // ---- Excel export: builds a real .xlsx (zip of XML parts) for the open month ----
@@ -6262,7 +6356,7 @@
     function plural(n, a, b) { return n + " " + (n === 1 ? a : b); }
 
     function partsSheet(m, loc) {
-      var list = sheet[m].filter(function (r) { return hasContent(r) && !!r.local === loc; });
+      var list = sheet[m].filter(function (r) { return hasContent(r) && !!r.local === loc && !r.watch; });   // Watch parts are never in the Excel files
       var rows = list.map(function (r, i) {
         // a part at 0 shows as a light red row; below its Min, the quantity is red
         var zr = String(r.quantity).trim() === "0", zz = function (n) { return zr ? n + "Zero" : z(n, i); };
@@ -6369,11 +6463,11 @@
     var sheets = [];
     MACHINES.forEach(function (m) {
       sheets.push(partsSheet(m, false));
-      sheets.push(txSheet(m + " " + TX, "UII — " + m + " " + TX, txList.filter(function (t) { return t.machine === m && !t.local; }), false, m));
+      sheets.push(txSheet(m + " " + TX, "UII — " + m + " " + TX, txList.filter(function (t) { return t.machine === m && !t.local && !onWatch(month, t); }), false, m));
     });
     // local parts: their own sheets, only when there are some
     // local parts sit under the imported ones on the machine's own sheet; their movements have their own sheet
-    sheets.push(txSheet("All " + TX + "s", "UII — All " + TX + "s", txList.filter(function (t) { return !t.local; }), true, "ALL"));
+    sheets.push(txSheet("All " + TX + "s", "UII — All " + TX + "s", txList.filter(function (t) { return !t.local && !onWatch(month, t); }), true, "ALL"));
     // hidden copy of this month so the file can be restored into the site
     var mp = [], mt = [];
     MACHINES.forEach(function (m) { sheet[m].forEach(function (r) { var b = rowBody(r); b.id = r.id; mp.push(b); }); });
@@ -6510,9 +6604,9 @@
         row([{ v: "In " + tin + " \u00B7 Out " + tout, s: "totL_" + m }, T(""), T(""), T(""), T(""), T(""), T(""), T(""), T("")], 26);
       }
       MACHINES.forEach(function (m) {
-        var all = allParts[k] ? allParts[k][m].filter(hasContent) : [];
+        var all = allParts[k] ? allParts[k][m].filter(function (p) { return hasContent(p) && !p.watch; }) : [];
         var parts = all.filter(function (p) { return !p.local; }), locs = [];   // local parts are not in the Export files
-        var mt = (allTx[k] || []).filter(function (t) { return t.machine === m && !t.source; }).slice().reverse();
+        var mt = (allTx[k] || []).filter(function (t) { return t.machine === m && !t.source && !onWatch(k, t); }).slice().reverse();
         var txs = mt.filter(function (t) { return !t.local; }), ltx = [];
         if (!parts.length && !txs.length) return;
         blank(14);
@@ -6547,7 +6641,7 @@
       var cn = 0, cr = 0, cp = 0;
       function rowsOf(local) {
         var out = [];
-        sheet[m].filter(function (r) { return hasContent(r) && !!r.local === local && (noName(r) || noRef(r) || noPrice(r)); }).forEach(function (r) {
+        sheet[m].filter(function (r) { return hasContent(r) && !!r.local === local && !r.watch && (noName(r) || noRef(r) || noPrice(r)); }).forEach(function (r) {
           var i = out.length, what = [];
           if (noName(r)) { what.push("Name"); cn++; }
           if (noRef(r)) { what.push("Reference"); cr++; }
@@ -6589,7 +6683,7 @@
     var rows = [], allI = {}, allL = {}, nI = 0, nL = 0, noPrice = 0;
     MACHINES.forEach(function (m, i) {
       var bi = {}, bl = {}, pi = 0, pl = 0, np = 0;
-      sheet[m].filter(hasContent).forEach(function (r) {
+      sheet[m].filter(function (r) { return hasContent(r) && !r.watch; }).forEach(function (r) {
         var p = unitPrice(r), q = /^\d+$/.test(String(r.quantity)) ? parseInt(r.quantity, 10) : 0, c = r.local ? LOCAL_CUR : r.currency || lastCurrency();
         if (r.local) pl++; else pi++;
         if (p === null || p === 0) { np++; return; }
@@ -7448,6 +7542,8 @@
   // from a notification: approve or reject one request (the month of its part is opened first)
   window.uiiPendHas = function (id) { return !!pend[id]; };
   // Correct quantity: written in Activity (who, which part, from, to, why)
+  // Watch: moving a part off its machine list (or back) is written in Activity
+  window.uiiLogWatch = function (r, on) { logAct(on ? "Moved to Watch" : "Moved back from Watch", partLabel(r), "", ""); };
   window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
