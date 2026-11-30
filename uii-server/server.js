@@ -1154,7 +1154,9 @@ async function pushToUser(username, payload, urgency) {
     if (code === 404 || code === 410) commit("pushsubs", id);           // the device let it go
     else if (code >= 200 && code < 300) sent++;
     else console.error("[notify] push to a device of " + username + " answered " + code);
+    if (code === 404 || code === 410) console.log("[notify] a device of " + username + " was dropped (answered " + code + ")");
   }
+  console.log("[notify] \"" + String(payload.title || "").slice(0, 60) + "\" to " + username + ": " + sent + " device(s)");
   return sent;
 }
 function notifyFeature() { return (load("meta").get("features") || {}).notify === true; }
@@ -1204,6 +1206,10 @@ function notifyAfterWrite(me, coll, id, d, cur) {
 function notifyMessage(c, m, from) {
   const sender = load("users").get(from), who = (sender && sender.name) || from;
   const people = c.members.filter(u => u !== from && !readsOf(u).m[c.id] && messagesOn(load("users").get(u)) && notifyNow(load("users").get(u)) && prefsOf(u).on && prefsOf(u).messages);
+  console.log("[notify] message in " + c.id + " from " + from + ": " + c.members.filter(u => u !== from).map(u => {
+    const uu = load("users").get(u), p = prefsOf(u);
+    return u + (readsOf(u).m[c.id] ? " (muted)" : !messagesOn(uu) ? " (messages off)" : !notifyNow(uu) ? " (not started)" : !p.on ? " (off)" : !p.messages ? " (Messages unticked)" : " (send)");
+  }).join(", "));
   if (!people.length) return;
   const text = m.text ? (m.text.length > 120 ? m.text.slice(0, 117) + "\u2026" : m.text) : m.photo ? "Photo" : m.part ? m.part.name : "";
   notifyAll(people, { title: who + (c.type === "group" ? " \u2013 " + (c.name || "Group") : " \u2013 New message"), body: m.text && m.photo ? "Photo \u00B7 " + text : text, tag: "chat-" + c.id, chat: c.id }, "high");
