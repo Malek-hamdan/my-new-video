@@ -21,6 +21,9 @@ String dayLabel(DateTime d) {
   return base;
 }
 
+/// "Fri 4 Dec" without Today/Yesterday.
+String dayLabelPlain(DateTime d) => DateFormat('EEE d MMM').format(d);
+
 String timeLabel(DateTime d) => DateFormat('h:mm a').format(d);
 String dateLabel(DateTime d) => DateFormat('d MMM yyyy').format(d);
 String monthLabel(DateTime d) => DateFormat('MMMM yyyy').format(d);

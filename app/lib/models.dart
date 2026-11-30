@@ -263,7 +263,11 @@ class Payment {
   final String category, description, payee, currency, method, status, note, by, byName;
   final double amount, amountUsd;
 
+  /// When an unpaid payment has to be paid by (null = no deadline).
+  final DateTime? due;
+
   const Payment({
+    this.due,
     this.id = '',
     required this.date,
     required this.category,
@@ -281,7 +285,15 @@ class Payment {
 
   bool get paid => status == 'paid';
 
+  /// Whole days from today until the due date (negative = overdue).
+  int? get daysLeft {
+    if (due == null || paid) return null;
+    final now = DateTime.now();
+    return DateTime(due!.year, due!.month, due!.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  }
+
   Map<String, dynamic> toMap() => {
+        'due': paid ? null : due,
         'date': date,
         'category': category,
         'description': description,
@@ -298,6 +310,7 @@ class Payment {
 
   factory Payment.fromMap(String id, Map<String, dynamic> m) => Payment(
         id: id,
+        due: m['due'] == null ? null : readDate(m['due']),
         date: readDate(m['date']),
         category: readStr(m['category']).isEmpty ? 'Other' : readStr(m['category']),
         description: readStr(m['description']),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fmt.dart';
 import '../models.dart';
+import '../reminders.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'stock.dart';
@@ -554,7 +555,20 @@ class _PaymentFormState extends State<PaymentForm> {
   late String currency = widget.payment?.currency ?? 'USD';
   late String method = widget.payment?.method ?? 'Cash';
   late String status = widget.payment?.status ?? 'paid';
+  late DateTime? due = widget.payment?.due;
   bool tried = false;
+
+  /// Sentence under the due date saying when the reminder will appear.
+  String _reminderText() {
+    final at = Reminders.reminderTime(due!);
+    if (at == null) return 'This date has passed, so no reminder will be sent.';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    final diff = day.difference(today).inDays;
+    final when = diff == 0 ? 'today' : (diff == 1 ? 'tomorrow' : dayLabelPlain(at));
+    return 'Reminder $when at ${timeLabel(at)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -607,6 +621,52 @@ class _PaymentFormState extends State<PaymentForm> {
         ]),
         Field('Method', SlidePicker(options: payMethods, selected: method, onChanged: (v) => setState(() => method = v))),
         Field('Status', SlidePicker(options: const ['paid', 'pending'], labels: const ['Paid', 'Pending'], selected: status, onChanged: (v) => setState(() => status = v))),
+        AnimatedSize(
+          duration: kMed,
+          curve: kCurve,
+          child: status != 'pending'
+              ? const SizedBox(width: double.infinity)
+              : Field(
+                  'Due date · get a reminder ${Reminders.daysBefore} days before',
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(
+                        child: _Tapper(
+                          text: due == null ? 'Pick a due date' : dateLabel(due!),
+                          icon: Icons.notifications_active_rounded,
+                          onTap: () async {
+                            final now = DateTime.now();
+                            final d = await showDatePicker(
+                              context: context,
+                              initialDate: due ?? now.add(const Duration(days: 7)),
+                              firstDate: now.subtract(const Duration(days: 30)),
+                              lastDate: now.add(const Duration(days: 730)),
+                              builder: _pickerTheme,
+                            );
+                            if (d != null) setState(() => due = d);
+                          },
+                        ),
+                      ),
+                      if (due != null) ...[
+                        const SizedBox(width: 10),
+                        Pressable(
+                          onTap: () => setState(() => due = null),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
+                            child: const Icon(Icons.close_rounded, size: 20, color: C.mute),
+                          ),
+                        ),
+                      ],
+                    ]),
+                    if (due != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_reminderText(), style: subStyle.copyWith(fontSize: 12)),
+                    ],
+                  ]),
+                ),
+        ),
         Field('Note', Input(controller: note, hint: 'Optional')),
         TotalBox(label: status == 'paid' ? 'Paid' : 'To pay', usd: usd, rate: rate, native: a, currency: currency),
         if (tried && !valid)
@@ -631,6 +691,7 @@ class _PaymentFormState extends State<PaymentForm> {
               currency: currency,
               method: method,
               status: status,
+              due: status == 'pending' ? due : null,
               note: note.text.trim(),
               by: widget.payment?.by ?? app.myId,
               byName: widget.payment?.byName ?? app.myName,
@@ -638,9 +699,18 @@ class _PaymentFormState extends State<PaymentForm> {
               amountUsd: usd,
             );
             await guard(context, () => app.backend.savePayment(p));
+            var allowed = true;
+            if (p.due != null && !p.paid) allowed = await Reminders.instance.requestPermission();
             if (context.mounted) {
               Navigator.pop(context);
-              toast(context, editing ? 'Payment updated' : 'Payment saved · ${money(usd)}');
+              if (p.due != null && !p.paid && !allowed) {
+                toast(context, 'Saved. Turn on notifications for this app in Android settings to get the reminder.',
+                    icon: Icons.notifications_off_rounded, color: C.gold);
+              } else if (p.due != null && !p.paid) {
+                toast(context, 'Saved · reminder set', icon: Icons.notifications_active_rounded);
+              } else {
+                toast(context, editing ? 'Payment updated' : 'Payment saved · ${money(usd)}');
+              }
             }
           },
         ),

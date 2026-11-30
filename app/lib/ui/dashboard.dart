@@ -60,6 +60,32 @@ class DashboardScreen extends StatelessWidget {
         ]),
       ),
       const WebsiteButton(),
+      if (app.dueSoon.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Pressable(
+            scale: .97,
+            onTap: () => app.tabRequest.value = 'Payments',
+            child: Panel(
+              color: C.down.withValues(alpha: .08),
+              child: Row(children: [
+                const Icon(Icons.notifications_active_rounded, color: C.down, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    app.dueSoon.length == 1
+                        ? '${app.dueSoon.first.description} · ${money0(app.dueSoon.first.amountUsd)} · ${_dueWord(app.dueSoon.first.daysLeft!)}'
+                        : '${app.dueSoon.length} payments due soon · ${money0(app.dueSoon.fold(0.0, (a, p) => a + p.amountUsd))}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: C.mute),
+              ]),
+            ),
+          ),
+        ),
       if (app.lowStock.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -337,7 +363,12 @@ class PaymentTile extends StatelessWidget {
     final app = AppScope.of(context);
     final p = payment;
     final c = categoryOf(p.category);
-    final who = [p.category, if (p.payee.isNotEmpty) p.payee, timeLabel(p.date)].join(' · ');
+    final left = p.daysLeft;
+    final who = [
+      p.category,
+      if (p.payee.isNotEmpty) p.payee,
+      left == null ? timeLabel(p.date) : 'due ${dayLabelPlain(p.due!)}',
+    ].join(' · ');
     return Pressable(
       scale: .98,
       onTap: () => showSheet(context, app.role.canEditPayments ? PaymentForm(payment: p) : PaymentDetail(payment: p)),
@@ -358,7 +389,15 @@ class PaymentTile extends StatelessWidget {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text('−${money(p.amountUsd)}', style: mono(14)),
             const SizedBox(height: 4),
-            p.paid ? const Tag('Paid', C.up) : const Tag('Pending', C.gold),
+            p.paid
+                ? const Tag('Paid', C.up)
+                : left == null
+                    ? const Tag('Pending', C.gold)
+                    : left < 0
+                        ? Tag('Overdue ${-left}d', C.down)
+                        : left == 0
+                            ? const Tag('Due today', C.down)
+                            : Tag('Due in ${left}d', left <= 3 ? C.down : C.gold),
           ]),
         ]),
       ),
@@ -585,3 +624,5 @@ class MonthsCard extends StatelessWidget {
         Text(t, style: subStyle.copyWith(fontSize: 10.5)),
       ]);
 }
+
+String _dueWord(int left) => left < 0 ? 'overdue ${-left}d' : (left == 0 ? 'due today' : (left == 1 ? 'due tomorrow' : 'due in $left days'));

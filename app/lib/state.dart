@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'backend.dart';
+import 'reminders.dart';
 import 'models.dart';
 
 class AppState extends ChangeNotifier {
@@ -57,6 +58,7 @@ class AppState extends ChangeNotifier {
     users = [];
     products = [];
     loaded = false;
+    if (me == null || !role.canSeeMoney) Reminders.instance.cancelAll();
     if (me == null || !role.active) return;
 
     void onErr(Object e) {
@@ -84,6 +86,7 @@ class AppState extends ChangeNotifier {
     if (role.canSeeMoney) {
       _subs.add(backend.payments().listen((v) {
         payments = v;
+        Reminders.instance.sync(v);
         notifyListeners();
       }, onError: onErr));
       _subs.add(backend.capital().listen((v) {
@@ -164,6 +167,12 @@ class AppState extends ChangeNotifier {
   /// Share of everything spent that sales have brought back (0 to 1).
   double get recoveredShare => spentAllTime <= 0 ? 1 : (salesAllTime / spentAllTime).clamp(0, 1);
   Iterable<Payment> get pending => payments.where((p) => !p.paid);
+
+  /// Unpaid payments that are overdue or due within [Reminders.daysBefore] days.
+  List<Payment> get dueSoon => [
+        for (final p in payments)
+          if (p.daysLeft != null && p.daysLeft! <= Reminders.daysBefore) p,
+      ]..sort((a, b) => a.due!.compareTo(b.due!));
   double get pendingTotal => pending.fold(0, (a, p) => a + p.amountUsd);
 
   Map<String, double> get allocatedByCategory {
