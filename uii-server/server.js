@@ -997,6 +997,7 @@ async function handleChat(req, res, me, url, p) {
     const rd = load("chatreads").get(name) || { c: {}, m: {} }; commit("chatreads", name, { c: Object.assign({}, rd.c, { [id]: ts }), m: rd.m || {} });
     const to = new Set(c.members.concat(admins()));
     for (const u of to) { const uu = load("users").get(u); chatPushTo(u, { kind: "msg", chat: id, msg: msgOut(m, c, u, can(uu, "users")) }); }
+    try { notifyMessage(c, m, name); } catch (e) { console.error("[notify] " + e.message); }
     return send(res, 200, { ok: true, msg: msgOut(m, c, name, admin) });
   }
   if (act === "read" && post) {
@@ -1130,7 +1131,7 @@ const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/, DAYS_RE = /^([0-6](,[0-6]){0,6})?$/;
 function prefsOf(u) {
   const p = load("notifyprefs").get(u) || {}, acc = load("users").get(u);
   // an administrator is on until they turn it off; everyone else is off until an administrator turns them on
-  return { on: p.on === true || (p.on === undefined && can(acc, "users")), receive: p.receive !== false, transfer: p.transfer !== false, approvals: p.approvals !== false, stock: p.stock !== false,
+  return { on: p.on === true || (p.on === undefined && can(acc, "users")), messages: p.messages !== false, receive: p.receive !== false, transfer: p.transfer !== false, approvals: p.approvals !== false, stock: p.stock !== false,
     shiftStart: HM_RE.test(p.shiftStart || "") ? p.shiftStart : "", shiftEnd: HM_RE.test(p.shiftEnd || "") ? p.shiftEnd : "", shiftDays: DAYS_RE.test(p.shiftDays || "") ? p.shiftDays || "" : "" };
 }
 function notifyPeople(cat, exclude, also) {
@@ -1164,6 +1165,14 @@ function notifyAfterWrite(me, coll, id, d, cur) {
       body: (d.mode === "in" ? "Receive " : "Transfer ") + signed(d.qty, d.mode === "in") + (d.machine ? " · Machine " + d.machine : "") + "\n" + (ok ? "Approved" : "Rejected") + " by " + (me.name || me.username),
       tag: "req-" + id }, ok ? "normal" : "high");
   }
+}
+// a new message: the people in that conversation (not the sender, not those who muted it) who have notifications on
+function notifyMessage(c, m, from) {
+  const sender = load("users").get(from), who = (sender && sender.name) || from;
+  const people = c.members.filter(u => u !== from && !readsOf(u).m[c.id] && messagesOn(load("users").get(u)) && notifyNow(load("users").get(u)) && prefsOf(u).on && prefsOf(u).messages);
+  if (!people.length) return;
+  const text = m.text ? (m.text.length > 120 ? m.text.slice(0, 117) + "\u2026" : m.text) : m.photo ? "Photo" : m.part ? m.part.name : "";
+  notifyAll(people, { title: who + (c.type === "group" ? " \u2013 " + (c.name || "Group") : " \u2013 New message"), body: m.text && m.photo ? "Photo \u00B7 " + text : text, tag: "chat-" + c.id, chat: c.id }, "high");
 }
 function announceMove(item) {
   const t = item.d, ch = Number(t.change), inn = ch > 0, q = Math.abs(ch);
@@ -1282,6 +1291,7 @@ async function handleNotify(req, res, me, url, p) {
     const b = await body(); if (!b || typeof b.username !== "string" || !load("users").get(b.username)) return bad();
     const v = {};
     for (const f of ["on", "receive", "transfer", "approvals", "stock"]) { if (typeof b[f] !== "boolean") return bad(); v[f] = b[f]; }
+    v.messages = typeof b.messages === "boolean" ? b.messages : prefsOf(b.username).messages;
     for (const f of ["shiftStart", "shiftEnd"]) { const x = String(b[f] || ""); if (x && !HM_RE.test(x)) return bad(); v[f] = x; }
     const days = String(b.shiftDays || ""); if (!DAYS_RE.test(days)) return bad(); v.shiftDays = days;
     commit("notifyprefs", b.username, Object.assign(v, { by: me.username, at: Date.now() }));

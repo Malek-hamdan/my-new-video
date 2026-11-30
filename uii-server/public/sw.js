@@ -9,7 +9,8 @@ self.addEventListener("push", function (e) {
     body: String(d.body || ""),
     icon: "/icon-192.png",
     badge: "/favicon-32.png",
-    data: { pend: String(d.pend || "") }
+    data: { pend: String(d.pend || ""), chat: String(d.chat || "") },
+    vibrate: [180, 90, 180]          // a short buzz: phones that allow it show the notice more prominently
   };
   if (d.tag) { opts.tag = String(d.tag); opts.renotify = true; }
   // a request waiting for approval: two buttons where the device shows them (Android, Windows)
@@ -20,13 +21,13 @@ self.addEventListener("push", function (e) {
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var d = e.notification.data || {}, act = e.action === "approve" || e.action === "reject" ? e.action : "";
-  var url = "/" + (d.pend ? "?pend=" + encodeURIComponent(d.pend) + (act ? "&do=" + act : "") : "");
+  var url = "/" + (d.pend ? "?pend=" + encodeURIComponent(d.pend) + (act ? "&do=" + act : "") : d.chat ? "?chat=" + encodeURIComponent(d.chat) : "");
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       if (new URL(c.url).origin === self.location.origin) {
         // the app is already open: it does the approval (or shows the request) itself
-        c.postMessage({ type: "uii-open", pend: d.pend || "", act: act });
+        c.postMessage({ type: "uii-open", pend: d.pend || "", act: act, chat: d.chat || "" });
         return c.focus();
       }
     }

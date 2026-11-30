@@ -102,7 +102,7 @@
     body.appendChild(row); body.appendChild(msg);
     var mine = b.prefs || {};
     if (!b.admin) {
-      body.appendChild(el("p", "muted-p", mine.on ? "You get: " + ["receive", "transfer", "approvals", "stock"].filter(function (k) { return mine[k]; }).map(function (k) { return { receive: "Goods Received", transfer: "Stock Issued", approvals: "Approval results", stock: "Out of Stock and Below Minimum" }[k]; }).join(", ") + "." : "The administrator has not turned notifications on for you yet."));
+      body.appendChild(el("p", "muted-p", mine.on ? "You get: " + ["messages", "receive", "transfer", "approvals", "stock"].filter(function (k) { return mine[k]; }).map(function (k) { return { messages: "New messages", receive: "Goods Received", transfer: "Stock Issued", approvals: "Approval results", stock: "Out of Stock and Below Minimum" }[k]; }).join(", ") + "." : "The administrator has not turned notifications on for you yet."));
       return;
     }
 
@@ -116,7 +116,7 @@
     }
     body.appendChild(el("p", "muted-p", "Tick who gets notifications and about what. The person who makes a movement is never notified about it. The thank-you is sent at the end of the shift (server time, the same as Accra)."));
     var wrap = el("div", "nt-scroll"), t = el("table", "act-table nt-table"), hd = el("tr");
-    ["Person", "On", "Receive", "Transfer", "Approvals", "Stock", "Shift", "Days", "Devices"].forEach(function (h) { hd.appendChild(el("th", null, h)); });
+    ["Person", "On", "Messages", "Receive", "Transfer", "Approvals", "Stock", "Shift", "Days", "Devices"].forEach(function (h) { hd.appendChild(el("th", null, h)); });
     var th = el("thead"); th.appendChild(hd); t.appendChild(th);
     var tb = el("tbody");
     (S.people || []).forEach(function (p) { tb.appendChild(personRow(p)); });
@@ -128,12 +128,12 @@
     function save() {
       var days = DAYS.filter(function (d) { return pr["d" + d[0]]; }).map(function (d) { return d[0]; }).sort().join(",");
       err.textContent = "";
-      api("POST", "prefs", { username: p.username, on: pr.on, receive: pr.receive, transfer: pr.transfer, approvals: pr.approvals, stock: pr.stock, shiftStart: pr.shiftStart, shiftEnd: pr.shiftEnd, shiftDays: days })
+      api("POST", "prefs", { username: p.username, on: pr.on, messages: pr.messages, receive: pr.receive, transfer: pr.transfer, approvals: pr.approvals, stock: pr.stock, shiftStart: pr.shiftStart, shiftEnd: pr.shiftEnd, shiftDays: days })
         .then(function (j) { p.prefs = j.prefs; say("Saved: notifications for " + p.name); }, function () { err.textContent = "Not saved. Try again."; });
     }
     String(pr.shiftDays || "").split(",").forEach(function (d) { if (d) pr["d" + d] = true; });
-    var LAB = { on: "On", receive: "Receive", transfer: "Transfer", approvals: "Approvals", stock: "Stock" };
-    ["on", "receive", "transfer", "approvals", "stock"].forEach(function (k) {
+    var LAB = { on: "On", messages: "Messages", receive: "Receive", transfer: "Transfer", approvals: "Approvals", stock: "Stock" };
+    ["on", "messages", "receive", "transfer", "approvals", "stock"].forEach(function (k) {
       var td = el("td", "nt-c"), cb = el("input"); td.setAttribute("data-label", LAB[k]); cb.type = "checkbox"; cb.checked = !!pr[k];
       cb.setAttribute("aria-label", k + " for " + p.name);
       if (k === "approvals" && !p.approver) td.title = "Gets the result of their own requests. Only approvers get Approval Required.";
@@ -190,11 +190,16 @@
     var uh = document.querySelector("#usersDlg .dlg-head");
     if (uh) { var ub = el("button", "btn", "Notifications"); ub.type = "button"; ub.id = "usersNtBtn"; ub.hidden = true; ub.addEventListener("click", openDlg); uh.insertBefore(ub, uh.lastChild); }
   }
+  // from a message notification: open Messages (the button appears once the chat feature has loaded)
+  function openChatPanel() {
+    var tries = 0;
+    (function wait() { var b = document.getElementById("msgBtn"); if (b && !b.hidden) { b.click(); return; } if (++tries < 40) setTimeout(wait, 400); })();
+  }
   function init() {
     build();
     if (supported) {
       navigator.serviceWorker.register("/sw.js").then(function (r) { S.reg = r; return currentSub(); }).catch(function () {});
-      navigator.serviceWorker.addEventListener("message", function (e) { var d = e.data || {}; if (d.type === "uii-open" && d.pend) handlePend(d.pend, d.act); });
+      navigator.serviceWorker.addEventListener("message", function (e) { var d = e.data || {}; if (d.type === "uii-open" && d.pend) handlePend(d.pend, d.act); else if (d.type === "uii-open" && d.chat) openChatPanel(); });
     }
     api("GET", "boot").then(function (b) {
       S.boot = b; window.uiiNotifyLive = !!b.live;
@@ -203,6 +208,7 @@
       var ub = document.getElementById("usersNtBtn"); if (ub) ub.hidden = !b.admin;
     }, function () {});
     var q = new URLSearchParams(location.search), pid = q.get("pend");
+    if (q.get("chat")) { history.replaceState(null, "", location.pathname); openChatPanel(); }
     if (pid) {
       history.replaceState(null, "", location.pathname);
       handlePend(pid, q.get("do") === "approve" || q.get("do") === "reject" ? q.get("do") : "");
