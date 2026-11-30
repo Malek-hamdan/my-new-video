@@ -9207,8 +9207,8 @@
     }
     api("GET", "boot").then(function (b) {
       S.boot = b; window.uiiNotifyLive = !!b.live;
-      // the admin always; anyone else once the admin has turned notifications on for them
-      btn.hidden = !(b.admin || (b.prefs && b.prefs.on));
+      // everyone signed in sees it (to turn it on for their device and send a test); what they get is the admin's choice
+      btn.hidden = false;
       var ub = document.getElementById("usersNtBtn"); if (ub) ub.hidden = !b.admin;
     }, function () {});
     var q = new URLSearchParams(location.search), pid = q.get("pend");
