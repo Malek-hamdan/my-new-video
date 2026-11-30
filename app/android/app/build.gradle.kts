@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "lb.animewear.ledger"
-    compileSdk = flutter.compileSdkVersion
+    // The notifications library needs Android 37 APIs to build against.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
