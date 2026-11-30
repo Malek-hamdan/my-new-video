@@ -124,7 +124,7 @@
   }
   function personRow(p) {
     var tr = el("tr"), pr = p.prefs, err = el("div", "pend-err");
-    var nm = el("td", "who"); nm.appendChild(el("b", null, p.name)); nm.appendChild(el("div", "muted-p", p.username)); nm.appendChild(err); tr.appendChild(nm);
+    var nm = el("td", "who"); nm.setAttribute("data-label", "Person"); nm.appendChild(el("b", null, p.name)); nm.appendChild(el("div", "muted-p", p.username)); nm.appendChild(err); tr.appendChild(nm);
     function save() {
       var days = DAYS.filter(function (d) { return pr["d" + d[0]]; }).map(function (d) { return d[0]; }).sort().join(",");
       err.textContent = "";
@@ -132,27 +132,28 @@
         .then(function (j) { p.prefs = j.prefs; say("Saved: notifications for " + p.name); }, function () { err.textContent = "Not saved. Try again."; });
     }
     String(pr.shiftDays || "").split(",").forEach(function (d) { if (d) pr["d" + d] = true; });
+    var LAB = { on: "On", receive: "Receive", transfer: "Transfer", approvals: "Approvals", stock: "Stock" };
     ["on", "receive", "transfer", "approvals", "stock"].forEach(function (k) {
-      var td = el("td", "nt-c"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!pr[k];
+      var td = el("td", "nt-c"), cb = el("input"); td.setAttribute("data-label", LAB[k]); cb.type = "checkbox"; cb.checked = !!pr[k];
       cb.setAttribute("aria-label", k + " for " + p.name);
       if (k === "approvals" && !p.approver) td.title = "Gets the result of their own requests. Only approvers get Approval Required.";
       cb.addEventListener("change", function () { pr[k] = cb.checked; save(); });
       td.appendChild(cb); tr.appendChild(td);
     });
-    var sh = el("td", "nt-shift"), a = el("input"), b = el("input");
+    var sh = el("td", "nt-shift"), a = el("input"), b = el("input"); sh.setAttribute("data-label", "Shift");
     a.type = b.type = "time"; a.value = pr.shiftStart || ""; b.value = pr.shiftEnd || "";
     a.setAttribute("aria-label", "Shift start for " + p.name); b.setAttribute("aria-label", "Shift end for " + p.name);
     a.addEventListener("change", function () { pr.shiftStart = a.value; save(); });
     b.addEventListener("change", function () { pr.shiftEnd = b.value; save(); });
     sh.appendChild(a); sh.appendChild(el("span", null, " to ")); sh.appendChild(b); tr.appendChild(sh);
-    var dd = el("td", "nt-days");
+    var dd = el("td", "nt-days"); dd.setAttribute("data-label", "Days");
     DAYS.forEach(function (d) {
       var l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !!pr["d" + d[0]];
       c.addEventListener("change", function () { pr["d" + d[0]] = c.checked; save(); });
       l.appendChild(c); l.appendChild(document.createTextNode(d[1])); dd.appendChild(l);
     });
     tr.appendChild(dd);
-    tr.appendChild(el("td", "nt-c", String(p.devices)));
+    var dv = el("td", "nt-c", String(p.devices)); dv.setAttribute("data-label", "Devices"); tr.appendChild(dv);
     return tr;
   }
 

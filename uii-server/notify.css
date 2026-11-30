@@ -12,3 +12,19 @@
 .nt-shift input[type=time] { width: 7.2em; padding: 4px 6px; border: 1px solid var(--border, #d0d5dd); border-radius: 6px; background: var(--surface, #fff); color: inherit; font: inherit; }
 .nt-days label { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; font-size: 13px; }
 @media print { #ntBtn, #ntDlg { display: none !important; } }
+
+/* on a phone each person is a small card: every tick has its label, the label on the left, the tick on the right */
+@media (max-width: 760px) {
+  .nt-table, .nt-table tbody, .nt-table tr, .nt-table td { display: block; width: 100%; }
+  .nt-table thead { display: none; }
+  .nt-table tr { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 12px; }
+  .nt-table td { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border: 0; white-space: normal; }
+  .nt-table td::before { content: attr(data-label); flex: none; min-width: 84px; color: var(--muted, #667085); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .nt-table td.who { display: block !important; padding-bottom: 6px; border-bottom: 1px solid var(--border, #e4e7ec); margin-bottom: 4px; }
+  .nt-table td.who::before { display: none; }
+  .nt-table td.nt-c { text-align: left; }
+  .nt-table td.nt-c input[type=checkbox] { margin-left: auto; width: 24px; height: 24px; }
+  .nt-table td.nt-shift { justify-content: flex-start; flex-wrap: wrap; }
+  .nt-table td.nt-days { flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; }
+  .nt-table td.nt-days::before { width: 100%; }
+}
