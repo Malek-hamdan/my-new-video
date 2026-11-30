@@ -358,7 +358,7 @@ function overRate(user, kind, max, ms) {
 // the fields a New arrival row may carry, and which of them its maker may fill in afterwards
 const PART_FIELDS = ["month", "machine", "name", "reference", "quantity", "min", "price", "currency", "loggedQty", "date", "baseline", "arrival", "local", "created"];
 const ARRIVAL_FILL = ["name", "reference", "min", "price", "currency", "date", "local"];
-function norm(v) { return v === undefined || v === null || v === false ? "" : v; }
+function norm(v) { return v === undefined || v === null || v === false || v === 0 ? "" : v; }   // 0 counts as empty (a "watch: 0" is the same as no watch)
 function changedKeys(cur, body) {
   const ks = new Set(Object.keys(cur).concat(Object.keys(body)));
   return Array.from(ks).filter(k => SERVER_FIELDS.indexOf(k) < 0 && JSON.stringify(norm(cur[k])) !== JSON.stringify(norm(body[k])));
