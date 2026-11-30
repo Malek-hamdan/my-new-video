@@ -181,7 +181,7 @@
   .tr-print input { width: 18px; height: 18px; accent-color: var(--accent); }
   .tx-print { width: 32px; height: 32px; margin-right: 4px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
   .tx-print:hover { color: var(--text); border-color: var(--border-strong); }
-  body.tx-view th.col-act, body.tx-view td.col-act { width: 92px; white-space: nowrap; }
+  body.tx-view th.col-act, body.tx-view td.col-act { width: 128px; white-space: nowrap; }
   .tx-print svg { width: 16px; height: 16px; }
   /* Issue slip: only this prints */
   #printArea { display: none; }
@@ -689,6 +689,14 @@
   body.tx-view .parts-sum, body.sum-view .parts-sum, body.side-view .parts-sum { display: none !important; }
   /* who gave and who took the part, under its name in Transaction */
   .tx-who { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .tx-ret { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: #7fd6a4; }
+  html:not([data-theme="dark"]) .tx-ret { color: #15803d; }
+  .tx-retbtn { width: 32px; height: 32px; margin-right: 4px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: #15803d; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+  .tx-retbtn svg { width: 16px; height: 16px; }
+  .fix-stock + .pass-err, #retStock { margin-bottom: 4px; }
+  .tx-retbtn:hover { color: var(--text); border-color: var(--border-strong); }
+  .ret-lab { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .ret-by { width: 100%; box-sizing: border-box; }
   /* Summary split in three parts */
   .sum-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,0.02); }
   .sum-tabs button { padding: 8px 18px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
@@ -1972,6 +1980,22 @@
       </div>
     </div>
   </div>
+  <div class="confirm" id="retDlg" hidden role="dialog" aria-modal="true" aria-labelledby="retTitle">
+    <div class="confirm-card">
+      <strong id="retTitle">Return to stock</strong>
+      <p id="retText"></p>
+      <label class="ret-lab" for="retQty">How many came back?</label>
+      <div class="fix-qty tr-qty"><button type="button" id="retMinus">&minus;</button><input class="tr-input" id="retQty" inputmode="numeric" autocomplete="off"><button type="button" id="retPlus">+</button></div>
+      <label class="ret-lab" for="retBy">Returned by</label>
+      <input class="tr-input ret-by" id="retBy" maxlength="60" autocomplete="off" dir="auto">
+      <div class="fix-stock" id="retStock"></div>
+      <div class="pass-err" id="retErr" hidden></div>
+      <div class="confirm-actions">
+        <button class="btn" id="retNo" type="button">Cancel</button>
+        <button class="btn btn-primary" id="retYes" type="button">Save return</button>
+      </div>
+    </div>
+  </div>
   <div class="confirm" id="txDelDlg" hidden role="dialog" aria-modal="true" aria-labelledby="txDelTitle">
     <div class="confirm-card">
       <strong id="txDelTitle">Delete this transaction?</strong>
@@ -2172,7 +2196,10 @@
       me: String(t.me || ""),
       by: String(t.by || ""),
       to: String(t.to || ""),
-      local: !!t.local
+      local: !!t.local,
+      // Return: how many of an Out came back afterwards (change is then the net), and who brought them
+      returned: Math.max(0, parseInt(t.returned, 10) || 0),
+      retBy: String(t.retBy || "")
     };
   }
 
@@ -2182,7 +2209,7 @@
     return o;
   }
   function txBody(t) {
-    return { partId: t.partId, month: t.month, machine: t.machine, name: t.name, reference: t.reference, change: t.change, after: t.after, line: t.line || "", date: t.date, ts: t.ts, source: t.source || "", slip: t.slip || "", time: t.time || "", me: t.me || "", by: t.by || "", to: t.to || "", local: !!t.local };
+    return { partId: t.partId, month: t.month, machine: t.machine, name: t.name, reference: t.reference, change: t.change, after: t.after, line: t.line || "", date: t.date, ts: t.ts, source: t.source || "", slip: t.slip || "", time: t.time || "", me: t.me || "", by: t.by || "", to: t.to || "", local: !!t.local, returned: t.returned || 0, retBy: t.retBy || "" };
   }
   function ymd(ts) {
     var d = new Date(ts);
@@ -3190,6 +3217,12 @@
         who.title = "Issued by " + (t.by || "\u2014") + " \u00B7 Received by " + (t.to || "\u2014") + " \u00B7 Recorded by " + (t.me || "\u2014");
         (ncell.querySelector(".tx-text") || ncell).appendChild(who);
       }
+      if (t.returned > 0) {
+        var rn = document.createElement("span");
+        rn.className = "tx-ret";
+        rn.textContent = (t.returned - t.change) + " out \u00B7 " + t.returned + " returned" + (t.retBy ? " by " + t.retBy : "");
+        (ncell.querySelector(".tx-text") || ncell).appendChild(rn);
+      }
       tr.appendChild(ncell);
       tr.appendChild(txCell("Reference", ref));
       var ttd = document.createElement("td");
@@ -3238,6 +3271,16 @@
         pb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>';
         pb.addEventListener("click", function () { printSlip(t); });
         act.appendChild(pb);
+      }
+      if (!eq && !t.source && t.change < 0 && !ro() && (!window.uiiCanReturn || window.uiiCanReturn())) {
+        var rb = document.createElement("button");
+        rb.type = "button";
+        rb.className = "tx-retbtn";
+        rb.title = "Return: parts came back to stock";
+        rb.setAttribute("aria-label", "Return to stock");
+        rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+        rb.addEventListener("click", function () { openReturn(t.id); });
+        act.appendChild(rb);
       }
       act.appendChild(deleteButton("Delete transaction " + (i + 1), function () { return false; }, function () { deleteTx(t.id); }));
       tr.appendChild(act);
@@ -4100,6 +4143,73 @@
     });
     renderRows();
     setStatus("Quantity fixed: " + (t.change > 0 ? "+" : "\u2212") + q + (part ? " \u00B7 stock now " + part.quantity : ""), "saved");
+  });
+  // ---- Return: some of an Out came back. The Out becomes the net (4 out, 2 back: -2) and the stock goes up ----
+  var retDlg = document.getElementById("retDlg"), retPending = null;
+  function retLeft(t) { return Math.max(0, -t.change); }
+  function openReturn(id) {
+    if (ro()) return;
+    var t = findTxAny(id);
+    if (!t || t.change >= 0 || t.source) return;
+    var part = fixPart(t);
+    retPending = t;
+    document.getElementById("retText").textContent = (part && part.name ? part.name : t.name || t.reference) + " \u00B7 " + t.machine + " \u00B7 " + txDate(t).split("-").reverse().join("/") +
+      " \u00B7 Out " + (t.returned > 0 ? (t.returned - t.change) + ", " + t.returned + " already back" : retLeft(t));
+    document.getElementById("retQty").value = "1";
+    document.getElementById("retBy").value = t.to || "";
+    document.getElementById("retErr").hidden = true;
+    retDlg.hidden = false;
+    retRender();
+    document.getElementById("retQty").select();
+  }
+  function retRender() {
+    var t = retPending; if (!t) return;
+    var q = parseInt(document.getElementById("retQty").value, 10) || 0, left = retLeft(t), now = fixNow(fixPart(t)), err = document.getElementById("retErr");
+    document.getElementById("retStock").innerHTML = "Out <b>" + left + "</b> \u2192 <b>" + Math.max(0, left - q) + "</b>" + (now === null ? "" : " \u00B7 Stock <b>" + now + "</b> \u2192 <b>" + (now + q) + "</b>");
+    var bad = q < 1 ? "At least 1." : q > left ? "Only " + left + " went out." : "";
+    err.textContent = bad; err.hidden = !bad;
+    document.getElementById("retYes").disabled = !!bad;
+  }
+  // does the return; "" when done, otherwise why not (also used by an approver applying someone's request)
+  function applyReturn(t, q, by) {
+    if (!t || t.change >= 0 || t.source) return "This transfer can no longer take a return.";
+    if (!(q >= 1) || q > retLeft(t)) return "Only " + retLeft(t) + " left to return on it.";
+    var part = fixPart(t), now = fixNow(part);
+    if (part) {
+      part.quantity = String((now || 0) + q);
+      part.loggedQty = part.quantity;
+      clearTimeout(editTimers[part.id]); delete editTimers[part.id];
+      writeRow(part);
+    }
+    (allTx[t.month] || []).forEach(function (x) {
+      if (x.partId !== t.partId || x.source || (x !== t && x.ts < t.ts)) return;
+      x.after = x.after + q;
+      if (x === t) { x.change = t.change + q; x.returned = (t.returned || 0) + q; if (by) x.retBy = by; }
+      saveDoc("transactions", x.id, txBody(x));
+    });
+    if (window.uiiLogReturn) window.uiiLogReturn(t, q, by, part);
+    renderRows();
+    return "";
+  }
+  window.uiiApplyReturn = function (txId, q, by) {
+    var t = findTxAny(txId);
+    if (!t) return "Open the month of that transfer first.";
+    return applyReturn(t, q, by);
+  };
+  document.getElementById("retQty").addEventListener("input", function () { this.value = this.value.replace(/\D/g, ""); retRender(); });
+  document.getElementById("retMinus").addEventListener("click", function () { var q = document.getElementById("retQty"); q.value = Math.max(1, (parseInt(q.value, 10) || 0) - 1); retRender(); });
+  document.getElementById("retPlus").addEventListener("click", function () { var q = document.getElementById("retQty"); q.value = (parseInt(q.value, 10) || 0) + 1; retRender(); });
+  function retClose() { retDlg.hidden = true; retPending = null; }
+  document.getElementById("retNo").addEventListener("click", retClose);
+  retDlg.addEventListener("keydown", function (e) { if (e.key === "Escape") retClose(); if (e.key === "Enter" && e.target.id !== "retBy" && !document.getElementById("retYes").disabled) document.getElementById("retYes").click(); });
+  document.getElementById("retYes").addEventListener("click", function () {
+    var t = retPending; if (!t) return;
+    var q = parseInt(document.getElementById("retQty").value, 10) || 0, by = document.getElementById("retBy").value.trim().slice(0, 60);
+    retClose();
+    // someone whose movements need approval: it waits for an approver
+    if (window.uiiReturnIntercept && window.uiiReturnIntercept(t, q, by)) return;
+    var e = applyReturn(t, q, by);
+    setStatus(e || "Return saved: +" + q + " back to stock", e ? "error" : "saved");
   });
   var txDelDlg = document.getElementById("txDelDlg"), txDelPending = null;
   function deleteTx(id) {
@@ -7205,7 +7315,7 @@
       return can("approve") || (me && d.user === me.username);
     }).sort(function (a, b) { return b.ts - a.ts; });
   }
-  function pendWhat(d) { return d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
+  function pendWhat(d) { return d.mode === "ret" ? "Return +" + d.qty + (d.to ? " from " + d.to : "") : d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
   function pendRefresh() {
     if (!pendBtn) return;
     var list = pendMine(), waiting = list.filter(function (d) { return d.status === "waiting"; }).length;
@@ -7233,6 +7343,16 @@
   }
   function pendApprove(d) {
     if (!can("approve") || d.status !== "waiting") return "";
+    if (d.mode === "ret") {
+      if (d.month && d.month !== month) return "Open " + monthLabel(d.month) + " first.";
+      approvingDoc = d;
+      var re;
+      try { re = window.uiiApplyReturn ? window.uiiApplyReturn(d.txId, d.qty, d.to) : "Could not apply it."; } finally { approvingDoc = null; }
+      if (re) return re;
+      var rd = JSON.parse(JSON.stringify(d)); rd.status = "approved"; rd.decidedBy = me.name || me.username; rd.decidedTs = nowTs();
+      pendSave(rd);
+      return "";
+    }
     var row = d.kind === "part" ? findRow(d.partId) : findSide(d.kind, d.partId);
     if (!row) return d.kind === "part" && d.month !== month ? "Open " + monthLabel(d.month) + " first." : "This part is no longer in the list.";
     if (d.kind === "part" && row.month !== month) return "Open " + monthLabel(row.month) + " first.";
@@ -7264,6 +7384,24 @@
   // Watch: moving a part off its machine list (or back) is written in Activity
   window.uiiLogWatch = function (r, on) { logAct(on ? "Moved to Watch" : "Moved back from Watch", partLabel(r), "", ""); };
   window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
+  // Return: who can record one, the Activity line, and a request when it needs approval
+  window.uiiCanReturn = function () { return !!me && (can("edit") || can("approve") || (can("transfer") && (can("receive") || can("needsOk")))); };
+  window.uiiLogReturn = function (t, q, by) {
+    logAct("Return +" + q + (by ? " from " + by : ""), partLabel({ machine: t.machine, name: t.name, reference: t.reference }), String(-t.change + q), String(-t.change));
+  };
+  window.uiiReturnIntercept = function (t, q, by) {
+    if (approvingDoc || !can("needsOk")) return false;
+    var now = new Date();
+    var doc = { id: uid(), ts: nowTs(), user: me.username, name: me.name || me.username, status: "waiting",
+      mode: "ret", kind: "part", partId: t.partId, txId: t.id, month: t.month, machine: t.machine || "", partName: t.name || "", reference: t.reference || "",
+      qty: q, line: "", date: now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2),
+      time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2), me: me.name || me.username, by: "", to: by || "",
+      decidedBy: "", decidedTs: 0, note: "" };
+    pendSave(doc);
+    logAct("Asked: " + pendWhat(doc), partLabel({ machine: doc.machine, name: doc.partName, reference: doc.reference }), "", "waiting for approval");
+    setStatus(window.uiiNotifyLive ? "Thank you, " + String(me.name || me.username).trim().split(/\s+/)[0] + ". Return sent for approval." : "Return sent for approval. The stock changes when it is approved.", "saved");
+    return true;
+  };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
     var d = pend[id];
@@ -7291,7 +7429,7 @@
     var tb = document.createElement("tbody");
     list.forEach(function (d) {
       var tr = document.createElement("tr");
-      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "in" ? "pin" : "pout"],
+      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "out" ? "pout" : "pin"],
         [partLabel({ machine: d.machine, name: d.partName, reference: d.reference }) + (d.reference ? " \u00B7 " + d.reference : ""), ""],
         [d.by || d.to ? (d.by || "\u2014") + " \u2192 " + (d.to || "\u2014") : "", ""]];
       cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c[0]; if (c[1]) td.className = c[1]; tr.appendChild(td); });

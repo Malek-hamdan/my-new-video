@@ -509,7 +509,7 @@
       return can("approve") || (me && d.user === me.username);
     }).sort(function (a, b) { return b.ts - a.ts; });
   }
-  function pendWhat(d) { return d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
+  function pendWhat(d) { return d.mode === "ret" ? "Return +" + d.qty + (d.to ? " from " + d.to : "") : d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
   function pendRefresh() {
     if (!pendBtn) return;
     var list = pendMine(), waiting = list.filter(function (d) { return d.status === "waiting"; }).length;
@@ -537,6 +537,16 @@
   }
   function pendApprove(d) {
     if (!can("approve") || d.status !== "waiting") return "";
+    if (d.mode === "ret") {
+      if (d.month && d.month !== month) return "Open " + monthLabel(d.month) + " first.";
+      approvingDoc = d;
+      var re;
+      try { re = window.uiiApplyReturn ? window.uiiApplyReturn(d.txId, d.qty, d.to) : "Could not apply it."; } finally { approvingDoc = null; }
+      if (re) return re;
+      var rd = JSON.parse(JSON.stringify(d)); rd.status = "approved"; rd.decidedBy = me.name || me.username; rd.decidedTs = nowTs();
+      pendSave(rd);
+      return "";
+    }
     var row = d.kind === "part" ? findRow(d.partId) : findSide(d.kind, d.partId);
     if (!row) return d.kind === "part" && d.month !== month ? "Open " + monthLabel(d.month) + " first." : "This part is no longer in the list.";
     if (d.kind === "part" && row.month !== month) return "Open " + monthLabel(row.month) + " first.";
@@ -568,6 +578,24 @@
   // Watch: moving a part off its machine list (or back) is written in Activity
   window.uiiLogWatch = function (r, on) { logAct(on ? "Moved to Watch" : "Moved back from Watch", partLabel(r), "", ""); };
   window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
+  // Return: who can record one, the Activity line, and a request when it needs approval
+  window.uiiCanReturn = function () { return !!me && (can("edit") || can("approve") || (can("transfer") && (can("receive") || can("needsOk")))); };
+  window.uiiLogReturn = function (t, q, by) {
+    logAct("Return +" + q + (by ? " from " + by : ""), partLabel({ machine: t.machine, name: t.name, reference: t.reference }), String(-t.change + q), String(-t.change));
+  };
+  window.uiiReturnIntercept = function (t, q, by) {
+    if (approvingDoc || !can("needsOk")) return false;
+    var now = new Date();
+    var doc = { id: uid(), ts: nowTs(), user: me.username, name: me.name || me.username, status: "waiting",
+      mode: "ret", kind: "part", partId: t.partId, txId: t.id, month: t.month, machine: t.machine || "", partName: t.name || "", reference: t.reference || "",
+      qty: q, line: "", date: now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2),
+      time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2), me: me.name || me.username, by: "", to: by || "",
+      decidedBy: "", decidedTs: 0, note: "" };
+    pendSave(doc);
+    logAct("Asked: " + pendWhat(doc), partLabel({ machine: doc.machine, name: doc.partName, reference: doc.reference }), "", "waiting for approval");
+    setStatus(window.uiiNotifyLive ? "Thank you, " + String(me.name || me.username).trim().split(/\s+/)[0] + ". Return sent for approval." : "Return sent for approval. The stock changes when it is approved.", "saved");
+    return true;
+  };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
     var d = pend[id];
@@ -595,7 +623,7 @@
     var tb = document.createElement("tbody");
     list.forEach(function (d) {
       var tr = document.createElement("tr");
-      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "in" ? "pin" : "pout"],
+      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "out" ? "pout" : "pin"],
         [partLabel({ machine: d.machine, name: d.partName, reference: d.reference }) + (d.reference ? " \u00B7 " + d.reference : ""), ""],
         [d.by || d.to ? (d.by || "\u2014") + " \u2192 " + (d.to || "\u2014") : "", ""]];
       cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c[0]; if (c[1]) td.className = c[1]; tr.appendChild(td); });

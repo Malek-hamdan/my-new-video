@@ -421,6 +421,19 @@ function checkStock(me, coll, id, body, del, cur) {
     // a movement already saved: its maker, still allowed that direction, may only renumber the slip or set the line
     const ks = changedKeys(cur, body), dirOk = Number(cur.change) > 0 ? inP : outP;
     if (cur._by === me.username && dirOk && ks.every(k => k === "slip" || k === "line")) return slipLineOk(body) ? { body: Object.assign({}, cur, { slip: body.slip, line: body.line }) } : BAD;
+    // a Return (parts came back): the Out shrinks towards 0, the stock after and the returned count go up by the same
+    if (inP && outP && !cur.source && ks.length && ks.every(k => ["change", "after", "returned", "retBy"].indexOf(k) >= 0)) {
+      const c0 = Number(cur.change), c1 = Number(body.change), q = c1 - c0;
+      if (ks.indexOf("change") < 0) {
+        // a later entry of the same part: only its stock after, and only upwards
+        if (ks.length === 1 && ks[0] === "after" && Number.isInteger(+body.after) && +body.after > +cur.after && +body.after - +cur.after <= 100000) return { body: Object.assign({}, cur, { after: +body.after }) };
+        return NO;
+      }
+      if (!(c0 < 0) || !Number.isInteger(c1) || q < 1 || c1 > 0) return NO;
+      if (+body.after !== (Number(cur.after) || 0) + q || +body.returned !== (Number(cur.returned) || 0) + q) return NO;
+      if (!shortText(String(norm(body.retBy)), 60)) return BAD;
+      return { body: Object.assign({}, cur, { change: c1, after: +body.after, returned: +body.returned, retBy: String(norm(body.retBy)) }) };
+    }
     return NO;
   }
   if (!cur) {
@@ -501,6 +514,19 @@ function checkWrite(me, coll, id, body, del) {
       const acting = body.user !== me.username;
       if (acting && !can(me, "users")) return NO;
       const who = acting ? load("users").get(body.user) : me;
+      if (body.mode === "ret") {
+        // a Return on an Out already saved: part of it came back
+        if (!who || body.status !== "waiting" || !can(who, "transfer")) return NO;
+        const tx = load("transactions").get(String(body.txId)), qty = wholeNum(body.qty);
+        if (!tx || tx.source || !(Number(tx.change) < 0) || !qty || qty > -Number(tx.change)) return BAD;
+        if (!["date", "time", "me", "to"].every(k => body[k] === undefined || shortText(String(body[k]), 80))) return BAD;
+        let waiting = 0; for (const [, d] of load("pendops")) if (d.user === who.username && d.status === "waiting") waiting++;
+        if (waiting >= 50 || overRate(me.username, "pendops", 120)) return { err: "rate_limited" };
+        return { body: { ts: Date.now(), user: who.username, name: who.name || who.username, status: "waiting", mode: "ret", kind: "part", partId: String(tx.partId || ""),
+          txId: String(body.txId), month: tx.month || "", machine: tx.machine || "", partName: tx.name || "", reference: tx.reference || "", qty, line: "",
+          date: String(norm(body.date)), time: String(norm(body.time)), me: String(norm(body.me)), by: "", to: String(norm(body.to)),
+          decidedBy: "", decidedTs: 0, note: "", createdBy: me.username } };
+      }
       if (!who || body.status !== "waiting" || (body.mode !== "in" && body.mode !== "out") || !(body.mode === "in" ? can(who, "receive") : can(who, "transfer"))) return NO;
       const store = { part: "parts", cons: "consumables", used: "usedParts", equip: "equipment" }[body.kind];
       const row = store ? load(store).get(String(body.partId)) : null, qty = wholeNum(body.qty);
@@ -1162,7 +1188,7 @@ function notifyAfterWrite(me, coll, id, d, cur) {
     while (recentDecisions.length && Date.now() - recentDecisions[0].at > 60e3) recentDecisions.shift();
     const p = prefsOf(d.user), ok = d.status === "approved";
     if (p.on && notifyNow(load("users").get(d.user))) notifyAll([d.user], { title: "Request " + (ok ? "Approved" : "Rejected") + " – " + (d.partName || "Part"),
-      body: (d.mode === "in" ? "Receive " : "Transfer ") + signed(d.qty, d.mode === "in") + (d.machine ? " · Machine " + d.machine : "") + "\n" + (ok ? "Approved" : "Rejected") + " by " + (me.name || me.username),
+      body: (d.mode === "ret" ? "Return " : d.mode === "in" ? "Receive " : "Transfer ") + signed(d.qty, d.mode !== "out") + (d.machine ? " · Machine " + d.machine : "") + "\n" + (ok ? "Approved" : "Rejected") + " by " + (me.name || me.username),
       tag: "req-" + id }, ok ? "normal" : "high");
   }
 }
@@ -1196,7 +1222,7 @@ function announceRequest(id, d) {
   notifyAll(notifyPeople("approvals", new Set([d.user, d.createdBy]), u => can(u, "approve")), {
     title: (d.name || d.user) + " – Approval Required",
     body: (d.partName || "Part") + (d.reference ? " · Ref " + d.reference : "") + "\n" + (d.machine ? "Machine " + d.machine + " · " : "") +
-      (d.mode === "in" ? "Receive " : "Transfer ") + signed(d.qty, d.mode === "in") + (avail === null ? "" : " · Available " + avail),
+      (d.mode === "ret" ? "Return " : d.mode === "in" ? "Receive " : "Transfer ") + signed(d.qty, d.mode !== "out") + (avail === null ? "" : " · Available " + avail),
     tag: "req-" + id, pend: id }, "high");
 }
 // ---- the thank-you at the end of each person's shift (times are the server's clock: UTC, the same as Accra) ----
@@ -1206,7 +1232,7 @@ function shiftSummary(user, from, to) {
   const approved = [];
   for (const [, p] of load("pendops")) {
     if (p.status === "approved" && p.decidedTs >= from - 60e3) approved.push(p);
-    if (p.user === user && p.ts >= from && p.ts <= to && p.status !== "rejected") { if (p.mode === "in") inn++; else out++; }
+    if (p.user === user && p.ts >= from && p.ts <= to && p.status !== "rejected") { if (p.mode === "in") inn++; else if (p.mode === "out") out++; }
   }
   for (const [, t] of load("transactions")) {
     if (t._by !== user || t.source || !(t.ts >= from && t.ts <= to)) continue;
