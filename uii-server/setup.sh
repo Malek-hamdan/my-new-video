@@ -4,9 +4,9 @@
 # daily data copies, then asks for the first admin's username and password (typed here, never stored in a file).
 set -euo pipefail
 
-REV="b43f4625a84d9818e1079daf2d3cacd043135260"
+REV="b71a6b7c076ddfee3bfb5a3d30bfe50f7000c308"
 SUM_SERVER="95489dc2745a3f28a9ea313d41ee5b056b8707bc3a3f5c817b60c68b577d0af5"
-SUM_PAGE="4487a7f867f4c6585277f5b3a0ddab3278866d6a0d9d4f45f2f3f2272170b827"
+SUM_PAGE="24de786bc9e644a70ab85a8e8c47096219bed6a986022fa69a09437c1b4a6bb9"
 ASSETS="manifest.webmanifest:40bec7e1780bc6d073ba70c1dd65276319bf51c0bc16e5679ca17cb131e311eb icon-192.png:79f941979922fc3e432eda86ae40d11652a0f1b8b6838a65e1037851c2fdb6a5 icon-512.png:5fa63fbc6f6d88d7635cc43b938e9d928f0614ac8174c463801d95aa2a64d91d icon-maskable-512.png:35be84a9550cc1c60fd3f8482c02038c23dc284fcab4b630387571644f308535 apple-touch-icon.png:efaee9db10aae282818246c01e84c7a11db6d4f9d52546452563db513fd9eba7 favicon-32.png:0c1fa49992ae2cea934d28b0a9b4dbecb1692cca1c6fb228d80bba4d29952e24 favicon.ico:0c1fa49992ae2cea934d28b0a9b4dbecb1692cca1c6fb228d80bba4d29952e24 sw.js:372a920523c0b8b7253fa721af29c93def07a78eee89194bfec91b2f7fdd29cc"
 # Node.js: from nodejs.org, checked against its fingerprint (the same version as update.sh)
 NODE_VER="v24.22.3"
