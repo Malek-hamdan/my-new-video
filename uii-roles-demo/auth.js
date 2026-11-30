@@ -509,7 +509,8 @@
       return can("approve") || (me && d.user === me.username);
     }).sort(function (a, b) { return b.ts - a.ts; });
   }
-  function pendWhat(d) { return d.mode === "ret" ? "Return +" + d.qty + (d.to ? " from " + d.to : "") : d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
+  function pendWhat(d) { return (d.returned > 0 && d.mode === "out" ? "(" + (d.status === "returned" ? d.qty : d.qty + d.returned) + " out, " + d.returned + " returned) " : "") + pendWhat1(d); }
+  function pendWhat1(d) { return d.mode === "in" ? "Receive +" + d.qty : "Transfer \u2212" + d.qty + (d.line ? " (Line " + d.line + ")" : ""); }
   function pendRefresh() {
     if (!pendBtn) return;
     var list = pendMine(), waiting = list.filter(function (d) { return d.status === "waiting"; }).length;
@@ -537,16 +538,6 @@
   }
   function pendApprove(d) {
     if (!can("approve") || d.status !== "waiting") return "";
-    if (d.mode === "ret") {
-      if (d.month && d.month !== month) return "Open " + monthLabel(d.month) + " first.";
-      approvingDoc = d;
-      var re;
-      try { re = window.uiiApplyReturn ? window.uiiApplyReturn(d.txId, d.qty, d.to) : "Could not apply it."; } finally { approvingDoc = null; }
-      if (re) return re;
-      var rd = JSON.parse(JSON.stringify(d)); rd.status = "approved"; rd.decidedBy = me.name || me.username; rd.decidedTs = nowTs();
-      pendSave(rd);
-      return "";
-    }
     var row = d.kind === "part" ? findRow(d.partId) : findSide(d.kind, d.partId);
     if (!row) return d.kind === "part" && d.month !== month ? "Open " + monthLabel(d.month) + " first." : "This part is no longer in the list.";
     if (d.kind === "part" && row.month !== month) return "Open " + monthLabel(row.month) + " first.";
@@ -579,22 +570,16 @@
   window.uiiLogWatch = function (r, on) { logAct(on ? "Moved to Watch" : "Moved back from Watch", partLabel(r), "", ""); };
   window.uiiLogFix = function (r, from, to, why) { logAct("Corrected quantity (no transaction)" + (why ? ": " + why : ""), partLabel(r), String(from), String(to)); };
   // Return: who can record one, the Activity line, and a request when it needs approval
-  window.uiiCanReturn = function () { return !!me && (can("edit") || can("approve") || (can("transfer") && (can("receive") || can("needsOk")))); };
-  window.uiiLogReturn = function (t, q, by) {
-    logAct("Return +" + q + (by ? " from " + by : ""), partLabel({ machine: t.machine, name: t.name, reference: t.reference }), String(-t.change + q), String(-t.change));
+  window.uiiCanReturn = function () { return !!me && (can("edit") || can("backup") || can("approve") || can("transfer")); };
+  window.uiiLogReturn = function (o, q, by) {
+    var p = o.pend ? { machine: o.pend.machine, name: o.pend.partName, reference: o.pend.reference } : { machine: o.tx.machine, name: o.tx.name, reference: o.tx.reference };
+    logAct("Return +" + q + (by ? " from " + by : "") + (o.pend ? " (Transfer still waiting)" : ""), partLabel(p), String(o.left), String(o.left - q));
   };
-  window.uiiReturnIntercept = function (t, q, by) {
-    if (approvingDoc || !can("needsOk")) return false;
-    var now = new Date();
-    var doc = { id: uid(), ts: nowTs(), user: me.username, name: me.name || me.username, status: "waiting",
-      mode: "ret", kind: "part", partId: t.partId, txId: t.id, month: t.month, machine: t.machine || "", partName: t.name || "", reference: t.reference || "",
-      qty: q, line: "", date: now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2),
-      time: ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2), me: me.name || me.username, by: "", to: by || "",
-      decidedBy: "", decidedTs: 0, note: "" };
-    pendSave(doc);
-    logAct("Asked: " + pendWhat(doc), partLabel({ machine: doc.machine, name: doc.partName, reference: doc.reference }), "", "waiting for approval");
-    setStatus(window.uiiNotifyLive ? "Thank you, " + String(me.name || me.username).trim().split(/\s+/)[0] + ". Return sent for approval." : "Return sent for approval. The stock changes when it is approved.", "saved");
-    return true;
+  // a waiting Transfer, on this device only (no server): its number goes down, all of it back closes it
+  window.uiiReturnPendLocal = function (d, q, by) {
+    var nd = JSON.parse(JSON.stringify(d)); nd.qty = d.qty - q; nd.returned = (d.returned || 0) + q; if (by) nd.retBy = by;
+    if (!nd.qty) { nd.qty = d.qty; nd.status = "returned"; nd.decidedBy = me.name || me.username; nd.decidedTs = nowTs(); nd.note = "All returned"; }
+    pendSave(nd);
   };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
   window.uiiPendAct = function (id, act) {
@@ -623,7 +608,7 @@
     var tb = document.createElement("tbody");
     list.forEach(function (d) {
       var tr = document.createElement("tr");
-      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "out" ? "pout" : "pin"],
+      var cells = [[(d.date || "") + " " + (d.time || ""), "when"], [d.name, "who"], [pendWhat(d), d.mode === "in" ? "pin" : "pout"],
         [partLabel({ machine: d.machine, name: d.partName, reference: d.reference }) + (d.reference ? " \u00B7 " + d.reference : ""), ""],
         [d.by || d.to ? (d.by || "\u2014") + " \u2192 " + (d.to || "\u2014") : "", ""]];
       cells.forEach(function (c) { var td = document.createElement("td"); td.textContent = c[0]; if (c[1]) td.className = c[1]; tr.appendChild(td); });
@@ -637,8 +622,15 @@
         act.appendChild(ok); act.appendChild(no); act.appendChild(msg);
       } else {
         var st = document.createElement("span"); st.className = "pend-st " + d.status;
-        st.textContent = d.status === "waiting" ? "Waiting" : (d.status === "approved" ? "Approved" : "Rejected") + (d.decidedBy ? " by " + d.decidedBy : "");
+        st.textContent = d.status === "waiting" ? "Waiting" : (d.status === "approved" ? "Approved" : d.status === "returned" ? "All returned" : "Rejected") + (d.decidedBy ? " by " + d.decidedBy : "");
         act.appendChild(st);
+      }
+      // some came back before it was approved: the Transfer is lowered (no approval needed for that)
+      if (d.status === "waiting" && d.mode === "out" && window.uiiReturnPend && (can("approve") || d.user === me.username)) {
+        var rb = document.createElement("button"); rb.type = "button"; rb.className = "btn pend-ret"; rb.textContent = "Return";
+        rb.title = "Some came back: lower this Transfer";
+        rb.addEventListener("click", function () { window.uiiReturnPend(d, function () { renderPending(); }); });
+        act.insertBefore(rb, act.firstChild);
       }
       tr.appendChild(act);
       tb.appendChild(tr);

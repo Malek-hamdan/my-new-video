@@ -421,19 +421,6 @@ function checkStock(me, coll, id, body, del, cur) {
     // a movement already saved: its maker, still allowed that direction, may only renumber the slip or set the line
     const ks = changedKeys(cur, body), dirOk = Number(cur.change) > 0 ? inP : outP;
     if (cur._by === me.username && dirOk && ks.every(k => k === "slip" || k === "line")) return slipLineOk(body) ? { body: Object.assign({}, cur, { slip: body.slip, line: body.line }) } : BAD;
-    // a Return (parts came back): the Out shrinks towards 0, the stock after and the returned count go up by the same
-    if (inP && outP && !cur.source && ks.length && ks.every(k => ["change", "after", "returned", "retBy"].indexOf(k) >= 0)) {
-      const c0 = Number(cur.change), c1 = Number(body.change), q = c1 - c0;
-      if (ks.indexOf("change") < 0) {
-        // a later entry of the same part: only its stock after, and only upwards
-        if (ks.length === 1 && ks[0] === "after" && Number.isInteger(+body.after) && +body.after > +cur.after && +body.after - +cur.after <= 100000) return { body: Object.assign({}, cur, { after: +body.after }) };
-        return NO;
-      }
-      if (!(c0 < 0) || !Number.isInteger(c1) || q < 1 || c1 > 0) return NO;
-      if (+body.after !== (Number(cur.after) || 0) + q || +body.returned !== (Number(cur.returned) || 0) + q) return NO;
-      if (!shortText(String(norm(body.retBy)), 60)) return BAD;
-      return { body: Object.assign({}, cur, { change: c1, after: +body.after, returned: +body.returned, retBy: String(norm(body.retBy)) }) };
-    }
     return NO;
   }
   if (!cur) {
@@ -514,19 +501,6 @@ function checkWrite(me, coll, id, body, del) {
       const acting = body.user !== me.username;
       if (acting && !can(me, "users")) return NO;
       const who = acting ? load("users").get(body.user) : me;
-      if (body.mode === "ret") {
-        // a Return on an Out already saved: part of it came back
-        if (!who || body.status !== "waiting" || !can(who, "transfer")) return NO;
-        const tx = load("transactions").get(String(body.txId)), qty = wholeNum(body.qty);
-        if (!tx || tx.source || !(Number(tx.change) < 0) || !qty || qty > -Number(tx.change)) return BAD;
-        if (!["date", "time", "me", "to"].every(k => body[k] === undefined || shortText(String(body[k]), 80))) return BAD;
-        let waiting = 0; for (const [, d] of load("pendops")) if (d.user === who.username && d.status === "waiting") waiting++;
-        if (waiting >= 50 || overRate(me.username, "pendops", 120)) return { err: "rate_limited" };
-        return { body: { ts: Date.now(), user: who.username, name: who.name || who.username, status: "waiting", mode: "ret", kind: "part", partId: String(tx.partId || ""),
-          txId: String(body.txId), month: tx.month || "", machine: tx.machine || "", partName: tx.name || "", reference: tx.reference || "", qty, line: "",
-          date: String(norm(body.date)), time: String(norm(body.time)), me: String(norm(body.me)), by: "", to: String(norm(body.to)),
-          decidedBy: "", decidedTs: 0, note: "", createdBy: me.username } };
-      }
       if (!who || body.status !== "waiting" || (body.mode !== "in" && body.mode !== "out") || !(body.mode === "in" ? can(who, "receive") : can(who, "transfer"))) return NO;
       const store = { part: "parts", cons: "consumables", used: "usedParts", equip: "equipment" }[body.kind];
       const row = store ? load(store).get(String(body.partId)) : null, qty = wholeNum(body.qty);
@@ -591,6 +565,38 @@ function applyWrite(me, coll, id, d, del) {
     try { dropSessionsOf(id); closeLive(id); } catch (e) { console.error("[storage] could not sign out " + id + ": " + e.message); }
   }
   broadcast(coll, id, d);
+}
+// ---- Return: parts that went out came back. Done here in one go (the Out, the stock, the later entries),
+// so a person who may Transfer can record it without approval and without rights to edit those rows directly.
+function returnParts(me, b) {
+  if (!b || typeof b !== "object") return [400, { code: "invalid_argument" }];
+  if (!(full(me) || can(me, "approve") || can(me, "transfer"))) return [403, { code: "not_granted" }];
+  const qty = wholeNum(b.qty), by = String(norm(b.by));
+  if (!qty || qty > 100000 || !shortText(by, 60)) return [400, { code: "invalid_argument" }];
+  if (overRate(me.username, "writes", 600, 60e3)) return [429, { code: "rate_limited" }];
+  if (b.pendId !== undefined) {
+    // a Transfer still waiting for approval: its number goes down (all of it back: the request is closed)
+    const d = load("pendops").get(String(b.pendId));
+    if (!d || d.status !== "waiting" || d.mode !== "out") return [400, { code: "invalid_argument" }];
+    if (d.user !== me.username && !can(me, "approve")) return [403, { code: "not_granted" }];
+    if (qty > d.qty) return [400, { code: "invalid_argument" }];
+    const nd = Object.assign({}, d, { qty: d.qty - qty, returned: (d.returned || 0) + qty, retBy: by || d.retBy || "" });
+    if (!nd.qty) Object.assign(nd, { qty: d.qty, status: "returned", decidedBy: me.name || me.username, decidedTs: Date.now(), note: "All returned" });   // closed quietly, no notice
+    applyWrite(me, "pendops", String(b.pendId), nd);
+    return [200, { ok: true, left: nd.status === "waiting" ? nd.qty : 0 }];
+  }
+  const id = String(b.txId || ""), tx = load("transactions").get(id);
+  if (!tx || tx.source || !(Number(tx.change) < 0) || qty > -Number(tx.change)) return [400, { code: "invalid_argument" }];
+  if (!full(me) && String(tx.month || "") < monthKey(-1)) return [403, { code: "not_granted" }];
+  const part = load("parts").get(String(tx.partId)), now = part ? wholeNum(part.quantity) : null;
+  applyWrite(me, "transactions", id, Object.assign({}, tx, { change: Number(tx.change) + qty, after: (Number(tx.after) || 0) + qty, returned: (Number(tx.returned) || 0) + qty, retBy: by || tx.retBy || "" }));
+  // the later entries of the same part in that month show the stock after them: up by the same
+  for (const [k, x] of Array.from(load("transactions"))) {
+    if (k === id || x.source || String(x.partId) !== String(tx.partId) || x.month !== tx.month || !(Number(x.ts) > Number(tx.ts))) continue;
+    applyWrite(me, "transactions", k, Object.assign({}, x, { after: (Number(x.after) || 0) + qty }));
+  }
+  if (part && now !== null) applyWrite(me, "parts", String(tx.partId), Object.assign({}, part, { quantity: String(now + qty), loggedQty: String(now + qty) }));
+  return [200, { ok: true }];
 }
 // the Activity list keeps the newest 20000 entries (audit.log keeps the full record, 4 files of 2 MB)
 function pruneActivity() {
@@ -715,6 +721,8 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/me") return send(res, 200, { username: me.username });
     if (p === "/api/chat" || p.startsWith("/api/chat/")) return await handleChat(req, res, me, url, p);
     if (p === "/api/notify" || p.startsWith("/api/notify/")) return await handleNotify(req, res, me, url, p);
+
+    if (p === "/api/return" && req.method === "POST") return send(res, ...returnParts(me, await readBody(req)));
 
     if (p === "/api/live" && req.method === "GET") {
       const cs = new Set(String(url.searchParams.get("c") || "").split(",").filter(c => KNOWN.has(c) || c === "chat"));
@@ -1232,7 +1240,7 @@ function shiftSummary(user, from, to) {
   const approved = [];
   for (const [, p] of load("pendops")) {
     if (p.status === "approved" && p.decidedTs >= from - 60e3) approved.push(p);
-    if (p.user === user && p.ts >= from && p.ts <= to && p.status !== "rejected") { if (p.mode === "in") inn++; else if (p.mode === "out") out++; }
+    if (p.user === user && p.ts >= from && p.ts <= to && p.status !== "rejected" && p.status !== "returned") { if (p.mode === "in") inn++; else if (p.mode === "out") out++; }
   }
   for (const [, t] of load("transactions")) {
     if (t._by !== user || t.source || !(t.ts >= from && t.ts <= to)) continue;

@@ -600,6 +600,7 @@
   .tx-retbtn:hover { color: var(--text); border-color: var(--border-strong); }
   .ret-lab { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .ret-by { width: 100%; box-sizing: border-box; }
+  #retDlg { z-index: 60; }   /* also opened from Waiting, over it */
   /* Summary split in three parts */
   .sum-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,0.02); }
   .sum-tabs button { padding: 8px 18px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
@@ -4009,36 +4010,44 @@
     renderRows();
     setStatus("Quantity fixed: " + (t.change > 0 ? "+" : "\u2212") + q + (part ? " \u00B7 stock now " + part.quantity : ""), "saved");
   });
-  // ---- Return: some of an Out came back. The Out becomes the net (4 out, 2 back: -2) and the stock goes up ----
+  // ---- Return: some of an Out came back. The Out becomes the net (4 out, 2 back: -2) and the stock goes up.
+  // Also on a Transfer still waiting for approval: its number goes down. No approval needed for a return.
   var retDlg = document.getElementById("retDlg"), retPending = null;
-  function retLeft(t) { return Math.max(0, -t.change); }
-  function openReturn(id) {
-    if (ro()) return;
-    var t = findTxAny(id);
-    if (!t || t.change >= 0 || t.source) return;
-    var part = fixPart(t);
-    retPending = t;
-    document.getElementById("retText").textContent = (part && part.name ? part.name : t.name || t.reference) + " \u00B7 " + t.machine + " \u00B7 " + txDate(t).split("-").reverse().join("/") +
-      " \u00B7 Out " + (t.returned > 0 ? (t.returned - t.change) + ", " + t.returned + " already back" : retLeft(t));
+  function retOpen(o) {
+    retPending = o;
+    document.getElementById("retText").textContent = o.label;
     document.getElementById("retQty").value = "1";
-    document.getElementById("retBy").value = t.to || "";
+    document.getElementById("retBy").value = o.by || "";
     document.getElementById("retErr").hidden = true;
     retDlg.hidden = false;
     retRender();
     document.getElementById("retQty").select();
   }
+  function openReturn(id) {
+    if (ro()) return;
+    var t = findTxAny(id);
+    if (!t || t.change >= 0 || t.source) return;
+    var part = fixPart(t);
+    retOpen({ tx: t, left: -t.change, now: fixNow(part), by: t.to || "",
+      label: (part && part.name ? part.name : t.name || t.reference) + " \u00B7 " + t.machine + " \u00B7 " + txDate(t).split("-").reverse().join("/") +
+        " \u00B7 Out " + (t.returned > 0 ? (t.returned - t.change) + ", " + t.returned + " already back" : -t.change) });
+  }
+  // from Waiting: a Transfer not approved yet (the stock has not moved, so only its number goes down)
+  window.uiiReturnPend = function (d, done) {
+    retOpen({ pend: d, left: d.qty, now: null, by: d.to || "", done: done,
+      label: (d.partName || d.reference || "Part") + " \u00B7 " + d.machine + " \u00B7 waiting \u00B7 Transfer " + d.qty });
+  };
   function retRender() {
-    var t = retPending; if (!t) return;
-    var q = parseInt(document.getElementById("retQty").value, 10) || 0, left = retLeft(t), now = fixNow(fixPart(t)), err = document.getElementById("retErr");
-    document.getElementById("retStock").innerHTML = "Out <b>" + left + "</b> \u2192 <b>" + Math.max(0, left - q) + "</b>" + (now === null ? "" : " \u00B7 Stock <b>" + now + "</b> \u2192 <b>" + (now + q) + "</b>");
-    var bad = q < 1 ? "At least 1." : q > left ? "Only " + left + " went out." : "";
+    var o = retPending; if (!o) return;
+    var q = parseInt(document.getElementById("retQty").value, 10) || 0, err = document.getElementById("retErr");
+    document.getElementById("retStock").innerHTML = (o.pend ? "Transfer " : "Out ") + "<b>" + o.left + "</b> \u2192 <b>" + Math.max(0, o.left - q) + "</b>" +
+      (o.now === null ? "" : " \u00B7 Stock <b>" + o.now + "</b> \u2192 <b>" + (o.now + q) + "</b>");
+    var bad = q < 1 ? "At least 1." : q > o.left ? "Only " + o.left + " went out." : "";
     err.textContent = bad; err.hidden = !bad;
     document.getElementById("retYes").disabled = !!bad;
   }
-  // does the return; "" when done, otherwise why not (also used by an approver applying someone's request)
-  function applyReturn(t, q, by) {
-    if (!t || t.change >= 0 || t.source) return "This transfer can no longer take a return.";
-    if (!(q >= 1) || q > retLeft(t)) return "Only " + retLeft(t) + " left to return on it.";
+  // on this device only (no server): the same changes written row by row
+  function applyReturnLocal(t, q, by) {
     var part = fixPart(t), now = fixNow(part);
     if (part) {
       part.quantity = String((now || 0) + q);
@@ -4052,15 +4061,13 @@
       if (x === t) { x.change = t.change + q; x.returned = (t.returned || 0) + q; if (by) x.retBy = by; }
       saveDoc("transactions", x.id, txBody(x));
     });
-    if (window.uiiLogReturn) window.uiiLogReturn(t, q, by, part);
     renderRows();
-    return "";
   }
-  window.uiiApplyReturn = function (txId, q, by) {
-    var t = findTxAny(txId);
-    if (!t) return "Open the month of that transfer first.";
-    return applyReturn(t, q, by);
-  };
+  function retDone(o, q, by) {
+    if (window.uiiLogReturn) window.uiiLogReturn(o, q, by);
+    setStatus("Return saved: " + q + (o.pend ? " off the waiting Transfer" : " back to stock"), "saved");
+    if (o.done) o.done();
+  }
   document.getElementById("retQty").addEventListener("input", function () { this.value = this.value.replace(/\D/g, ""); retRender(); });
   document.getElementById("retMinus").addEventListener("click", function () { var q = document.getElementById("retQty"); q.value = Math.max(1, (parseInt(q.value, 10) || 0) - 1); retRender(); });
   document.getElementById("retPlus").addEventListener("click", function () { var q = document.getElementById("retQty"); q.value = (parseInt(q.value, 10) || 0) + 1; retRender(); });
@@ -4068,13 +4075,19 @@
   document.getElementById("retNo").addEventListener("click", retClose);
   retDlg.addEventListener("keydown", function (e) { if (e.key === "Escape") retClose(); if (e.key === "Enter" && e.target.id !== "retBy" && !document.getElementById("retYes").disabled) document.getElementById("retYes").click(); });
   document.getElementById("retYes").addEventListener("click", function () {
-    var t = retPending; if (!t) return;
+    var o = retPending; if (!o) return;
     var q = parseInt(document.getElementById("retQty").value, 10) || 0, by = document.getElementById("retBy").value.trim().slice(0, 60);
+    if (q < 1 || q > o.left) return;
     retClose();
-    // someone whose movements need approval: it waits for an approver
-    if (window.uiiReturnIntercept && window.uiiReturnIntercept(t, q, by)) return;
-    var e = applyReturn(t, q, by);
-    setStatus(e || "Return saved: +" + q + " back to stock", e ? "error" : "saved");
+    if (window.uiiServer && window.uiiServer.ret) {
+      window.uiiServer.ret(o.pend ? { pendId: o.pend.id, qty: q, by: by } : { txId: o.tx.id, qty: q, by: by }).then(function () { retDone(o, q, by); }, function (e) {
+        setStatus(e && e.status === 403 ? "You cannot record a return on this one." : "The return was not saved. Check the connection and try again.", "error", 8000);
+      });
+      return;
+    }
+    if (o.pend) { if (window.uiiReturnPendLocal) window.uiiReturnPendLocal(o.pend, q, by); }
+    else applyReturnLocal(o.tx, q, by);
+    retDone(o, q, by);
   });
   var txDelDlg = document.getElementById("txDelDlg"), txDelPending = null;
   function deleteTx(id) {

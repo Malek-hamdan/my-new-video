@@ -124,6 +124,8 @@
         signedIn = true; openReady(); return { ok: true };
       }, function (e) { if (e.code === "unavailable") throw e; return { ok: false, code: e.code }; });
     },
+    // Return: parts that came back (on a saved Transfer or a waiting one); the server does it and the changes come back live
+    ret: function (b) { return api("POST", "/api/return", b); },
     logout: function () {
       signedIn = false;
       return api("POST", "/api/logout", {}).then(null, function () {}).then(function () {
