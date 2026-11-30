@@ -1106,7 +1106,7 @@ function pushSend(sub, payload, urgency) {
     let u; try { u = new URL(sub.endpoint); } catch (e) { return resolve(0); }
     const req = (u.protocol === "http:" ? http : https).request(u, { method: "POST", timeout: 15000, headers: {
       "Content-Type": "application/octet-stream", "Content-Encoding": "aes128gcm", "Content-Length": body.length, TTL: "86400",
-      Urgency: urgency || "normal", Authorization: vapidAuth(sub.endpoint) } }, r => { r.resume(); resolve(r.statusCode || 0); });
+      Urgency: "high", Authorization: vapidAuth(sub.endpoint) } }, r => { r.resume(); resolve(r.statusCode || 0); });
     req.on("timeout", () => req.destroy());
     req.on("error", () => resolve(0));
     req.end(body);
