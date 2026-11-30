@@ -581,7 +581,7 @@ function returnParts(me, b) {
     if (d.user !== me.username && !can(me, "approve")) return [403, { code: "not_granted" }];
     if (qty > d.qty) return [400, { code: "invalid_argument" }];
     const nd = Object.assign({}, d, { qty: d.qty - qty, returned: (d.returned || 0) + qty, retBy: by || d.retBy || "" });
-    if (!nd.qty) Object.assign(nd, { qty: d.qty, status: "returned", decidedBy: me.name || me.username, decidedTs: Date.now(), note: "All returned" });   // closed quietly, no notice
+    if (!nd.qty) Object.assign(nd, { qty: d.qty + (d.returned || 0), status: "returned", decidedBy: me.name || me.username, decidedTs: Date.now(), note: "All returned" });   // closed quietly, no notice
     applyWrite(me, "pendops", String(b.pendId), nd);
     return [200, { ok: true, left: nd.status === "waiting" ? nd.qty : 0 }];
   }

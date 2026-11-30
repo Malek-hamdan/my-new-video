@@ -7400,7 +7400,7 @@
   // a waiting Transfer, on this device only (no server): its number goes down, all of it back closes it
   window.uiiReturnPendLocal = function (d, q, by) {
     var nd = JSON.parse(JSON.stringify(d)); nd.qty = d.qty - q; nd.returned = (d.returned || 0) + q; if (by) nd.retBy = by;
-    if (!nd.qty) { nd.qty = d.qty; nd.status = "returned"; nd.decidedBy = me.name || me.username; nd.decidedTs = nowTs(); nd.note = "All returned"; }
+    if (!nd.qty) { nd.qty = d.qty + (d.returned || 0); nd.status = "returned"; nd.decidedBy = me.name || me.username; nd.decidedTs = nowTs(); nd.note = "All returned"; }
     pendSave(nd);
   };
   window.uiiSay = function (msg, kind) { setStatus(msg, kind || "saved"); };
