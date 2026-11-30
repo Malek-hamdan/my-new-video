@@ -52,7 +52,10 @@ rep('  /* Two areas: Spare Parts and Equipment */', '''  /* Accounts and permiss
   body.signed-in:not(.can-edit) #addTop, body.signed-in:not(.can-edit) #addBottom, body.signed-in:not(.can-edit) .stepper,
   body.signed-in:not(.can-edit) #lockBtn, body.signed-in:not(.can-edit) #copyBanner,
   body.signed-in:not(.can-delete) .del,
-  body.signed-in:not(.can-order) #orderBtn, body.signed-in:not(.can-export) #exportBtn, body.signed-in:not(.can-backup) #backupBtn,
+  body.signed-in:not(.can-order) #orderBtn, body.signed-in:not(.can-backup) #backupBtn,
+  /* Excel exports, stock value, blank slips and Missing info: the administrator only */
+  body.signed-in:not(.can-users) #exportBtn, body.signed-in:not(.can-users) #exportAllBtn, body.signed-in:not(.can-users) #valueBtn,
+  body.signed-in:not(.can-users) #blankBtn, body.signed-in:not(.can-users) #missingBtn,
   body:not(.can-activity) #actBtn, body:not(.can-users) #usersBtn { display: none !important; }
   body.signed-in:not(.can-edit) button.tx-fix { pointer-events: none; }
   body.signed-in:not(.can-edit) button.tx-fix .pen { display: none; }
