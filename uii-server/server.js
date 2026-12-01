@@ -1271,6 +1271,17 @@ function shiftSummary(user, from, to) {
 function shiftTick(nowMs) {
   if (isBroken("notifystate")) return;
   const now = new Date(nowMs || Date.now()), hm = now.getUTCHours() * 60 + now.getUTCMinutes();
+  // the morning greeting, at 08:30 (up to 30 minutes late after a restart), once a day, to everyone who is on
+  // (when their working days are set, only on those days)
+  if (hm >= 8 * 60 + 30 && hm <= 9 * 60) for (const [k, u] of load("users")) {
+    if (!notifyNow(u)) continue;
+    const p = prefsOf(k);
+    if (!p.on || (p.shiftDays && p.shiftDays.split(",").indexOf(String(now.getUTCDay())) < 0)) continue;
+    const id = "grt-" + k + "-" + now.toISOString().slice(0, 10);
+    if (load("notifystate").get(id)) continue;
+    commit("notifystate", id, { at: now.getTime() });
+    notifyAll([k], { title: "Good morning, " + firstName(u.name || k), body: "Have a good day.", tag: "greeting" });
+  }
   for (const [k, u] of load("users")) {
     if (!notifyNow(u)) continue;
     const p = prefsOf(k), s = hmToMin(p.shiftStart), e = hmToMin(p.shiftEnd);
@@ -1290,7 +1301,7 @@ function shiftTick(nowMs) {
       body: (n ? parts.join(" · ") + "\n" : "") + (e < 12 * 60 ? "Have a good rest." : "Have a good evening."), tag: "thanks" });
   }
   // old markers go after two weeks
-  if (now.getUTCMinutes() === 0) for (const [id, v] of Array.from(load("notifystate"))) if (id.startsWith("thx-") && now.getTime() - v.at > 14 * 86400e3) commit("notifystate", id);
+  if (now.getUTCMinutes() === 0) for (const [id, v] of Array.from(load("notifystate"))) if ((id.startsWith("thx-") || id.startsWith("grt-")) && now.getTime() - v.at > 14 * 86400e3) commit("notifystate", id);
 }
 async function handleNotify(req, res, me, url, p) {
   const admin = can(me, "users"), sub = p.slice("/api/notify".length).replace(/^\//, ""), getMethod = req.method === "GET", post = req.method === "POST";
