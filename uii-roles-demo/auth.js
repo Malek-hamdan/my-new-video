@@ -130,6 +130,9 @@
   function applyPerms() {
     PERMS.forEach(function (p) { document.body.classList.toggle("can-" + p[0], can(p[0])); });
     document.body.classList.toggle("signed-in", !!me);
+    // prices: the administrator, Edit all and Backups only (the server does not even send them to anyone else)
+    var np = !!me && !(can("users") || can("edit") || can("backup"));
+    if (np !== !!window.uiiNoPrice) { window.uiiNoPrice = np; document.body.classList.toggle("no-price", np); try { renderRows(); } catch (e) {} }
     pendRefresh();
     var chip = document.getElementById("meChip");
     chip.hidden = !me;

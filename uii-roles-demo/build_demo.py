@@ -53,6 +53,9 @@ rep('  /* Two areas: Spare Parts and Equipment */', '''  /* Accounts and permiss
   body.signed-in:not(.can-edit) #lockBtn, body.signed-in:not(.can-edit) #copyBanner,
   body.signed-in:not(.can-delete) .del,
   body.signed-in:not(.can-order) #orderBtn, body.signed-in:not(.can-backup) #backupBtn,
+  /* no prices for people who do not see them: the price and value columns are left out */
+  body.no-price th.col-price, body.no-price th.col-total, body.no-price td[data-label="Unit price"], body.no-price td[data-label="Total price"],
+  body.no-price th.col-value, body.no-price td[data-label="Value"], body.no-price .ps-val { display: none !important; }
   /* Excel exports, stock value, blank slips and Missing info: the administrator only */
   body.signed-in:not(.can-users) #exportBtn, body.signed-in:not(.can-users) #exportAllBtn, body.signed-in:not(.can-users) #valueBtn,
   body.signed-in:not(.can-users) #blankBtn, body.signed-in:not(.can-users) #missingBtn,

@@ -282,8 +282,13 @@ function canRead(me, coll, d) {
   if (coll === "snapshotChunks" || coll === "snapshots") return can(me, "backup");
   return KNOWN.has(coll);
 }
+// Prices: only the administrator and people with Edit all or Backups see them. Everyone else gets parts
+// without a price, and Activity lines about a price without the old and new value.
+function canPrice(u) { return can(u, "users") || can(u, "edit") || can(u, "backup"); }
 // accounts go out without their password hash; server-kept fields stay on the server
-function publicDoc(coll, d) {
+function publicDoc(coll, d, me) {
+  if (coll === "parts" && d && !canPrice(me) && "price" in d) { const o = Object.assign({}, d); delete o.price; return o; }
+  if (coll === "actlog" && d && !canPrice(me) && /price|value/i.test(String(d.what || ""))) return Object.assign({}, d, { from: "", to: "" });
   if (coll !== "users") return d;
   const o = Object.assign({}, d); delete o.pw; delete o.hash; return o;
 }
@@ -292,12 +297,13 @@ function publicDoc(coll, d) {
 const listeners = new Set();
 function broadcast(coll, id, data, old) {
   const users = load("users");
-  const msg = "data: " + JSON.stringify({ c: coll, id, d: data === undefined ? null : publicDoc(coll, data), del: data === undefined }) + "\n\n";
+  const msgs = {};    // one message for those who see prices, one for those who do not
+  const msgFor = u => { const k = canPrice(u) ? "p" : "n"; return msgs[k] || (msgs[k] = "data: " + JSON.stringify({ c: coll, id, d: data === undefined ? null : publicDoc(coll, data, u), del: data === undefined }) + "\n\n"); };
   for (const l of Array.from(listeners)) {
     if (!l.colls.has(coll)) continue;
     const u = users.get(l.user);
     if (!u || u.active === false) { dropLive(l); continue; }
-    if (canRead(u, coll, data === undefined ? old || null : data)) liveWrite(l, msg);
+    if (canRead(u, coll, data === undefined ? old || null : data)) liveWrite(l, msgFor(u));
   }
 }
 function dropLive(l) { listeners.delete(l); try { l.res.end(); } catch (e) {} }
@@ -395,6 +401,11 @@ const NO = { err: "not_granted" }, BAD = { err: "invalid_argument" };
 function checkStock(me, coll, id, body, del, cur) {
   if (del) return can(me, "delete") || can(me, "backup") ? { body: null } : NO;
   if (full(me)) return { body: Object.assign({}, body, { _by: cur ? cur._by || "" : me.username }) };
+  // a person who does not see prices never sets or clears one: the stored price stays as it is
+  if (coll === "parts" && !canPrice(me) && body) {
+    body = Object.assign({}, body);
+    if (cur && "price" in cur) body.price = cur.price; else delete body.price;
+  }
   // Correct quantity: only the number (and the logged number with it), either way, no movement needed
   if (coll === "parts" && cur && can(me, "fixQty")) {
     const ks = changedKeys(cur, body), q = wholeNum(body.quantity);
@@ -747,12 +758,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && isBroken(coll)) return send(res, 503, { code: "unavailable" });
     if (req.method === "GET" && id === null) {
       const out = [];
-      for (const [k, d] of load(coll)) if (canRead(me, coll, d)) out.push([k, publicDoc(coll, d)]);
+      for (const [k, d] of load(coll)) if (canRead(me, coll, d)) out.push([k, publicDoc(coll, d, me)]);
       return send(res, 200, out);
     }
     if (req.method === "GET") {
       const d = load(coll).get(id);
-      return send(res, 200, d && canRead(me, coll, d) ? { exists: true, d: publicDoc(coll, d) } : { exists: false });
+      return send(res, 200, d && canRead(me, coll, d) ? { exists: true, d: publicDoc(coll, d, me) } : { exists: false });
     }
     if (req.method === "PUT" || req.method === "DELETE") {
       const del = req.method === "DELETE";

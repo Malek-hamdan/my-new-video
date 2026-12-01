@@ -385,6 +385,9 @@
   body.signed-in:not(.can-edit) #lockBtn, body.signed-in:not(.can-edit) #copyBanner,
   body.signed-in:not(.can-delete) .del,
   body.signed-in:not(.can-order) #orderBtn, body.signed-in:not(.can-backup) #backupBtn,
+  /* no prices for people who do not see them: the price and value columns are left out */
+  body.no-price th.col-price, body.no-price th.col-total, body.no-price td[data-label="Unit price"], body.no-price td[data-label="Total price"],
+  body.no-price th.col-value, body.no-price td[data-label="Value"], body.no-price .ps-val { display: none !important; }
   /* Excel exports, stock value, blank slips and Missing info: the administrator only */
   body.signed-in:not(.can-users) #exportBtn, body.signed-in:not(.can-users) #exportAllBtn, body.signed-in:not(.can-users) #valueBtn,
   body.signed-in:not(.can-users) #blankBtn, body.signed-in:not(.can-users) #missingBtn,
@@ -3290,8 +3293,10 @@
       b.appendChild(refBox);
       var t = totalOf(r), p = unitPrice(r);
       b.appendChild(kv("Quantity", r.quantity));
-      b.appendChild(kv("Unit price", p === null ? "" : money(p, r.currency)));
-      b.appendChild(kv("Total price", t === null ? "" : money(t, r.currency)));
+      if (!window.uiiNoPrice) {
+        b.appendChild(kv("Unit price", p === null ? "" : money(p, r.currency)));
+        b.appendChild(kv("Total price", t === null ? "" : money(t, r.currency)));
+      }
       b.appendChild(kv("Date", r.date));
       var go = document.createElement("span"); go.className = "r-go"; go.textContent = "Open \u2192";
       b.appendChild(go);
@@ -4073,16 +4078,17 @@
       rows += '<tr><td class="sc-m" data-l="Machine">' + m + '</td><td class="sc-rt" data-l="Rating"><div class="sc-rating">' + badge + "</div></td>" +
         '<td data-l="Average / month">' + (n ? r1(S / n).toFixed(1) : "\u2014") + "</td>" + (day ? '<td data-l="Average by day ' + day + '">' + (n ? r1(avgNow).toFixed(1) : "\u2014") + "</td>" : "") +
         '<td data-l="' + mName + '"><b>' + now + '</b></td><td data-l="vs average" class="' + cls + '">' + vs + "</td>" +
-        '<td data-l="Value issued">' + moneyBag(cur[m].outVal) + '</td><td data-l="Imp. / Local" class="sc-muted">' + curImp[m].outQty + " / " + curLoc[m].outQty + "</td></tr>";
+        (window.uiiNoPrice ? "" : '<td data-l="Value issued">' + moneyBag(cur[m].outVal) + "</td>") + '<td data-l="Imp. / Local" class="sc-muted">' + curImp[m].outQty + " / " + curLoc[m].outQty + "</td></tr>";
     });
     var tpc = prevKeys.length && totExp >= 0.5 ? Math.round((totNow - totExp) / totExp * 100) : null;
     var kpis = [["Parts issued, " + mName, totNow + " pcs", day ? "to day " + day : "full month"],
       ["Average" + (day ? " by day " + day : " / month"), prevKeys.length ? r1(totExp) + " pcs" : "\u2014", tpc === null ? "no earlier months yet" : (tpc > 0 ? "+" : "") + tpc + "% vs average, " + span],
-      ["Value issued", moneyBag(cur.all.outVal), "all machines"],
+      window.uiiNoPrice ? null : ["Value issued", moneyBag(cur.all.outVal), "all machines"],
       early ? ["Machines flagged", "\u2014", signals ? signals + " early signal" + (signals > 1 ? "s" : "") + ", rating from " + RATE_MIN_MONTHS + " months" : "rating from " + RATE_MIN_MONTHS + " months of history"] :
         ["Machines flagged", flagged + " of " + MACHINES.length, "rated High or Very high"]];
+    kpis = kpis.filter(Boolean);
     wrap.innerHTML = head + '<div class="sc-kpis">' + kpis.map(function () { return '<div class="sc-kpi"><div class="l"></div><div class="v"></div><div class="d"></div></div>'; }).join("") + "</div>" + note +
-      '<table class="sc-table"><thead><tr><th>Machine</th><th class="sc-left">Rating</th><th>Avg / month</th>' + (day ? "<th>Avg by day " + day + "</th>" : "") + "<th>" + mName + "</th><th>vs average</th><th>Value issued</th><th>Imp. / Local</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      '<table class="sc-table"><thead><tr><th>Machine</th><th class="sc-left">Rating</th><th>Avg / month</th>' + (day ? "<th>Avg by day " + day + "</th>" : "") + "<th>" + mName + "</th><th>vs average</th>" + (window.uiiNoPrice ? "" : "<th>Value issued</th>") + "<th>Imp. / Local</th></tr></thead><tbody>" + rows + "</tbody></table>" +
       monthByMonth(info) +
       '<div class="sc-foot"><b>Rating scale</b>' + RATE.map(function (r, i) { return '<span class="sc-key">' + pyramidSvg(i, 17) + " " + r[0] + ": " + r[2] + "</span>"; }).join("") +
       '<span class="sc-key">The rating compares the pieces issued with the earlier months, for the days gone by (Mondays weigh more when most parts go out then), allowing for parts that leave several at a time; it also looks at how many times parts were taken (movements). A part taken in far more than its usual quantity can raise the level one step; it never lowers it.</span></div>';
@@ -4240,7 +4246,7 @@
       var h = document.createElement("h3");
       h.textContent = m === "all" ? "All machines" : m;
       card.appendChild(h);
-      [["In", "+" + s.inQty + " pcs", "in"], ["In value", moneyBag(s.inVal), "in"], ["Out (used)", "−" + s.outQty + " pcs", "out"], ["Out value", moneyBag(s.outVal), "out"]].forEach(function (l) {
+      [["In", "+" + s.inQty + " pcs", "in"], ["In value", moneyBag(s.inVal), "in"], ["Out (used)", "−" + s.outQty + " pcs", "out"], ["Out value", moneyBag(s.outVal), "out"]].filter(function (l) { return !window.uiiNoPrice || !/value/.test(l[0]); }).forEach(function (l) {
         var line = document.createElement("div");
         line.className = "sum-line";
         line.innerHTML = '<span class="k"></span><span class="v ' + l[2] + '"></span>';
@@ -4307,7 +4313,7 @@
     MACHINES.forEach(function (m) {
       Object.keys(cur[m].used).forEach(function (k) { var u = cur[m].used[k]; if (!top || u.qty > top.qty) top = u; });
     });
-    if (top) note("info", "Most used part this month: " + (top.name || "(no name)") + " on " + top.machine + " — " + top.qty + " pcs" + (top.priced ? ", " + money(Math.round(top.val * 100) / 100, top.cur) : "") + ".",
+    if (top) note("info", "Most used part this month: " + (top.name || "(no name)") + " on " + top.machine + " — " + top.qty + " pcs" + (top.priced && !window.uiiNoPrice ? ", " + money(Math.round(top.val * 100) / 100, top.cur) : "") + ".",
       "Keep enough of it in stock.");
     if (cur.all.n && !hasPrev) note("info", "Nothing to compare with yet" + (prevKey ? ": " + monthLabel(prevKey) + " has no transactions." : "."), "From next month you will see if usage is going up or down.");
 
@@ -4624,7 +4630,7 @@
       var p = unitPrice(r), q = /^\d+$/.test(r.quantity) ? parseInt(r.quantity, 10) : null;
       if (p !== null && q !== null) bag[r.currency || ""] = (bag[r.currency || ""] || 0) + q * p;
     });
-    box.innerHTML = '<span class="' + (low ? "ps-low" : "ps-ok") + '"></span><span>Stock value: <b></b></span>';
+    box.innerHTML = '<span class="' + (low ? "ps-low" : "ps-ok") + '"></span><span class="ps-val">Stock value: <b></b></span>';
     box.children[0].textContent = low ? low + (low === 1 ? " part below min \u2014 order" : " parts below min \u2014 order") : "All parts above min";
     box.querySelector("b").textContent = moneyBag(bag);
     box.hidden = false;
@@ -7257,6 +7263,9 @@
   function applyPerms() {
     PERMS.forEach(function (p) { document.body.classList.toggle("can-" + p[0], can(p[0])); });
     document.body.classList.toggle("signed-in", !!me);
+    // prices: the administrator, Edit all and Backups only (the server does not even send them to anyone else)
+    var np = !!me && !(can("users") || can("edit") || can("backup"));
+    if (np !== !!window.uiiNoPrice) { window.uiiNoPrice = np; document.body.classList.toggle("no-price", np); try { renderRows(); } catch (e) {} }
     pendRefresh();
     var chip = document.getElementById("meChip");
     chip.hidden = !me;
