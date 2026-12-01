@@ -35,7 +35,14 @@ class TeamScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(me.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Pressable(
+                  onTap: () => showSheet(context, const NameSheet()),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(me.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.edit_rounded, size: 14, color: C.mute),
+                  ]),
+                ),
                 const SizedBox(height: 2),
                 Text(me.email, style: subStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 6),
@@ -368,4 +375,41 @@ class _UpdateRowState extends State<_UpdateRow> {
           ]),
         ),
       );
+}
+
+/// Change the name shown to the team and used in payment reminders.
+class NameSheet extends StatefulWidget {
+  const NameSheet({super.key});
+  @override
+  State<NameSheet> createState() => _NameSheetState();
+}
+
+class _NameSheetState extends State<NameSheet> {
+  late final c = TextEditingController(text: AppScope.read(context).myName);
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return SheetFrame(
+      title: 'Your name',
+      items: [
+        const Text('Reminders greet you with this name, e.g. "Good morning Dani".', style: subStyle),
+        Field('Name', Input(controller: c, hint: 'e.g. Dani')),
+      ],
+      actions: [
+        ActionButton(
+          label: 'Save name',
+          icon: Icons.check_rounded,
+          onPressed: () async {
+            final n = c.text.trim();
+            if (n.isEmpty) return;
+            await guard(context, () => app.backend.setName(app.myId, n));
+            if (context.mounted) {
+              Navigator.pop(context);
+              toast(context, 'Name saved');
+            }
+          },
+        ),
+      ],
+    );
+  }
 }

@@ -86,7 +86,7 @@ class AppState extends ChangeNotifier {
     if (role.canSeeMoney) {
       _subs.add(backend.payments().listen((v) {
         payments = v;
-        Reminders.instance.sync(v);
+        Reminders.instance.sync(v, name: me?.name ?? '');
         notifyListeners();
       }, onError: onErr));
       _subs.add(backend.capital().listen((v) {

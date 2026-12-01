@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ledger/models.dart';
 import 'package:ledger/reminders.dart';
 
 void main() {
@@ -26,5 +27,27 @@ void main() {
 
   test('overdue: nothing', () {
     expect(Reminders.reminderTime(DateTime(2026, 11, 20), now: now), isNull);
+  });
+
+  final p = Payment(
+    id: 'p1',
+    date: DateTime(2026, 11, 20),
+    category: 'Website',
+    description: 'Domain renewal',
+    amount: 11,
+    amountUsd: 11,
+    status: 'pending',
+    due: DateTime(2027, 12, 1),
+  );
+
+  test('message greets the person and completes the sentence', () {
+    expect(
+      Reminders.bodyFor(p, 'dani smith'),
+      "Good morning Dani, please don't forget to pay Domain renewal · \$11.00 · due Wed 1 Dec.",
+    );
+  });
+
+  test('message without a name still reads well', () {
+    expect(Reminders.bodyFor(p, ''), startsWith("Good morning, please don't forget"));
   });
 }

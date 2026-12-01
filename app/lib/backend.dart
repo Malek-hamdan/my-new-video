@@ -32,6 +32,7 @@ abstract class Backend {
   Future<void> saveCapital(CapitalEntry c);
   Future<void> deleteCapital(String id);
   Future<void> setRole(String uid, Role role);
+  Future<void> setName(String uid, String name);
   Future<void> setRate(double rate);
   Future<void> setWebsite(String url);
 }
@@ -188,6 +189,11 @@ class FirebaseBackend implements Backend {
   Future<void> deleteCapital(String id) => _db.doc('capital/$id').delete();
   @override
   Future<void> setRole(String uid, Role role) => _db.doc('users/$uid').update({'role': role.name});
+  @override
+  Future<void> setName(String uid, String name) async {
+    await _db.doc('users/$uid').update({'name': name});
+    await _auth.currentUser?.updateDisplayName(name);
+  }
   @override
   Future<void> setRate(double rate) => _db.doc('config/app').update({'lbpRate': rate});
   @override
@@ -409,6 +415,12 @@ class DemoBackend implements Backend {
 
   @override
   Future<void> deleteCapital(String id) async => _capital.value = [for (final x in _capital.value) if (x.id != id) x];
+
+  @override
+  Future<void> setName(String uid, String name) async {
+    _users.value = [for (final u in _users.value) u.id == uid ? u.copyWith(name: name) : u];
+    if (_me.value?.id == uid) _me.value = _me.value!.copyWith(name: name);
+  }
 
   @override
   Future<void> setRole(String uid, Role role) async {

@@ -27,6 +27,10 @@ class Reminders {
     await _plugin.initialize(
       settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notify')),
     );
+    // Replace the first version of the channel so the pop-up style applies.
+    await _plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.deleteNotificationChannel(channelId: 'payment_reminders');
     _ready = true;
   }
 
@@ -65,9 +69,23 @@ class Reminders {
 
   static int _idOf(Payment p) => p.id.hashCode & 0x7fffffff;
 
+  /// "dani smith" -> "Dani". Empty when there is no name.
+  static String firstName(String full) {
+    final words = full.trim().split(RegExp(r'\s+'));
+    final w = words.isEmpty ? '' : words.first;
+    return w.isEmpty ? '' : w[0].toUpperCase() + w.substring(1);
+  }
+
+  /// The text under the title: greets the person and says what to pay.
+  static String bodyFor(Payment p, String name) {
+    final first = firstName(name);
+    final hello = first.isEmpty ? 'Good morning' : 'Good morning $first';
+    return "$hello, please don't forget to pay ${p.description} · ${money(p.amountUsd)} · due ${dayLabelPlain(p.due!)}.";
+  }
+
   /// Replaces all planned reminders with the ones for [payments].
   /// Only payments that are pending and have a due date get one.
-  Future<void> sync(List<Payment> payments) async {
+  Future<void> sync(List<Payment> payments, {String name = ''}) async {
     if (kIsWeb) return;
     try {
       await _init();
@@ -82,16 +100,23 @@ class Reminders {
         await _plugin.zonedSchedule(
           id: _idOf(p),
           title: 'Payment due $when',
-          body: '${p.description} · ${money(p.amountUsd)} · ${dayLabelPlain(p.due!)}',
+          body: bodyFor(p, name),
           // The instant is what matters, so UTC is a safe place to express it.
           scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-          notificationDetails: const NotificationDetails(
+          notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
-              'payment_reminders',
+              'payment_reminders_v2',
               'Payment reminders',
               channelDescription: 'Reminds you of payments that are coming due',
-              importance: Importance.high,
+              // Max importance + high priority make it drop down from the top
+              // of the screen like a call or a message.
+              importance: Importance.max,
               priority: Priority.high,
+              category: AndroidNotificationCategory.reminder,
+              playSound: true,
+              enableVibration: true,
+              // Show the whole sentence when the notification is opened up.
+              styleInformation: BigTextStyleInformation(bodyFor(p, name)),
             ),
           ),
           // Roughly on time is enough and needs no special permission.
