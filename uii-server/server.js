@@ -1271,16 +1271,21 @@ function shiftSummary(user, from, to) {
 function shiftTick(nowMs) {
   if (isBroken("notifystate")) return;
   const now = new Date(nowMs || Date.now()), hm = now.getUTCHours() * 60 + now.getUTCMinutes();
-  // the morning greeting, at 08:30 (up to 30 minutes late after a restart), once a day, to everyone who is on
-  // (when their working days are set, only on those days)
-  if (hm >= 8 * 60 + 30 && hm <= 9 * 60) for (const [k, u] of load("users")) {
+  // the greeting, half an hour after each person's work starts (up to 30 minutes late after a restart), once a day,
+  // on their working days; the words follow the time: morning, afternoon or evening
+  for (const [k, u] of load("users")) {
     if (!notifyNow(u)) continue;
-    const p = prefsOf(k);
-    if (!p.on || (p.shiftDays && p.shiftDays.split(",").indexOf(String(now.getUTCDay())) < 0)) continue;
-    const id = "grt-" + k + "-" + now.toISOString().slice(0, 10);
+    const p = prefsOf(k), s = hmToMin(p.shiftStart);
+    if (!p.on || s === null) continue;
+    const g = (s + 30) % 1440, late = (hm - g + 1440) % 1440;
+    if (late > 30) continue;
+    const day = new Date(now.getTime() - late * 60e3);                // the day the greeting time fell on
+    if (p.shiftDays.split(",").indexOf(String(new Date(day.getTime() - (s + 30 >= 1440 ? 86400e3 : 0)).getUTCDay())) < 0) continue;
+    const id = "grt-" + k + "-" + day.toISOString().slice(0, 10);
     if (load("notifystate").get(id)) continue;
     commit("notifystate", id, { at: now.getTime() });
-    notifyAll([k], { title: "Good morning, " + firstName(u.name || k), body: "Have a good day.", tag: "greeting" });
+    const w = s < 12 * 60 ? ["Good morning", "Have a good day."] : s < 18 * 60 ? ["Good afternoon", "Have a good afternoon."] : ["Good evening", "Have a good night."];
+    notifyAll([k], { title: w[0] + ", " + firstName(u.name || k), body: w[1], tag: "greeting" });
   }
   for (const [k, u] of load("users")) {
     if (!notifyNow(u)) continue;
