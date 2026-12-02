@@ -132,6 +132,7 @@
     document.body.classList.toggle("signed-in", !!me);
     // prices: the administrator, Edit all and Backups only (the server does not even send them to anyone else)
     var np = !!me && !(can("users") || can("edit") || can("backup"));
+    window.uiiNoPrint = !!me && !can("users");
     if (np !== !!window.uiiNoPrice) { window.uiiNoPrice = np; document.body.classList.toggle("no-price", np); try { renderRows(); } catch (e) {} }
     pendRefresh();
     var chip = document.getElementById("meChip");

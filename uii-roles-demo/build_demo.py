@@ -59,6 +59,8 @@ rep('  /* Two areas: Spare Parts and Equipment */', '''  /* Accounts and permiss
   /* Excel exports, stock value, blank slips and Missing info: the administrator only */
   body.signed-in:not(.can-users) #exportBtn, body.signed-in:not(.can-users) #exportAllBtn, body.signed-in:not(.can-users) #valueBtn,
   body.signed-in:not(.can-users) #blankBtn, body.signed-in:not(.can-users) #missingBtn,
+  /* issue slips: the administrator only (the tick in Transfer and the printer button in Transaction) */
+  body.signed-in:not(.can-users) label.tr-print, body.signed-in:not(.can-users) .tx-print,
   body:not(.can-activity) #actBtn, body:not(.can-users) #usersBtn { display: none !important; }
   body.signed-in:not(.can-edit) button.tx-fix { pointer-events: none; }
   body.signed-in:not(.can-edit) button.tx-fix .pen { display: none; }

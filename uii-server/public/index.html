@@ -391,6 +391,8 @@
   /* Excel exports, stock value, blank slips and Missing info: the administrator only */
   body.signed-in:not(.can-users) #exportBtn, body.signed-in:not(.can-users) #exportAllBtn, body.signed-in:not(.can-users) #valueBtn,
   body.signed-in:not(.can-users) #blankBtn, body.signed-in:not(.can-users) #missingBtn,
+  /* issue slips: the administrator only (the tick in Transfer and the printer button in Transaction) */
+  body.signed-in:not(.can-users) label.tr-print, body.signed-in:not(.can-users) .tx-print,
   body:not(.can-activity) #actBtn, body:not(.can-users) #usersBtn { display: none !important; }
   body.signed-in:not(.can-edit) button.tx-fix { pointer-events: none; }
   body.signed-in:not(.can-edit) button.tx-fix .pen { display: none; }
@@ -5824,6 +5826,7 @@
     el.parentNode.style.cssText = "height:296mm;overflow:hidden";
   }
   function printSlip(t) {
+    if (window.uiiNoPrint) return;          // only the administrator prints issue slips
     var area = document.getElementById("printArea");
     area.innerHTML = '<div class="spage">' + slipHtml(t) + "</div>";
     document.body.classList.add("printing");
@@ -7265,6 +7268,7 @@
     document.body.classList.toggle("signed-in", !!me);
     // prices: the administrator, Edit all and Backups only (the server does not even send them to anyone else)
     var np = !!me && !(can("users") || can("edit") || can("backup"));
+    window.uiiNoPrint = !!me && !can("users");
     if (np !== !!window.uiiNoPrice) { window.uiiNoPrice = np; document.body.classList.toggle("no-price", np); try { renderRows(); } catch (e) {} }
     pendRefresh();
     var chip = document.getElementById("meChip");

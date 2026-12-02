@@ -5369,6 +5369,7 @@
     el.parentNode.style.cssText = "height:296mm;overflow:hidden";
   }
   function printSlip(t) {
+    if (window.uiiNoPrint) return;          // only the administrator prints issue slips
     var area = document.getElementById("printArea");
     area.innerHTML = '<div class="spage">' + slipHtml(t) + "</div>";
     document.body.classList.add("printing");
