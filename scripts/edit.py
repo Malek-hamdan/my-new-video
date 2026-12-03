@@ -67,8 +67,7 @@ def text_layer(lines):
 RED = (230, 30, 50, 255)
 WHITE = (255, 255, 255, 255)
 TEXTS = {
-    "hook": [("WAIT FOR", ANTON, 150, 260, WHITE), ("THE BACK...", ANTON, 170, 420, RED),
-             ("استنى لتشوف الضهر", CAIRO, 80, 640, WHITE)],
+    "hook": [("WAIT FOR", ANTON, 150, 260, WHITE), ("THE BACK...", ANTON, 170, 420, RED)],
     "drop": [("SOLO", ANTON, 230, 1250, WHITE), ("LEVELING", ANTON, 230, 1480, RED)],
     "raw": [("DARK. RAW.", ANTON, 150, 1450, WHITE)],
     "raw2": [("DIFFERENT.", ANTON, 150, 1450, RED)],
