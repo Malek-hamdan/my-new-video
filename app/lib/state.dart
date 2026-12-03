@@ -86,15 +86,18 @@ class AppState extends ChangeNotifier {
     if (role.canSeeMoney) {
       _subs.add(backend.payments().listen((v) {
         payments = v;
-        Reminders.instance.sync(v, name: me?.name ?? '');
+        _syncReminders();
         notifyListeners();
       }, onError: onErr));
       _subs.add(backend.capital().listen((v) {
         capital = v;
+        _syncReminders();
         notifyListeners();
       }, onError: onErr));
     }
   }
+
+  void _syncReminders() => Reminders.instance.sync(payments, capital: capital, name: me?.name ?? '');
 
   void setMonth(DateTime? m) {
     month = m;
@@ -153,9 +156,19 @@ class AppState extends ChangeNotifier {
   int get orders => periodSales.where((s) => s.completed).length;
   double get avgOrder => orders == 0 ? 0 : revenue / orders;
 
+  /// Your own money put into the business.
   double get capitalIn => capital.where((c) => c.isDeposit).fold(0, (a, c) => a + c.amount);
+
+  /// Money borrowed, how much has been given back, and what is still owed.
+  List<CapitalEntry> get loans => capital.where((c) => c.isLoan).toList();
+  double get loansIn => loans.fold(0.0, (a, c) => a + c.amount);
+  double get repaidTotal => capital.where((c) => c.isRepayment).fold(0.0, (a, c) => a + c.amount);
+  double get debt => loans.fold(0.0, (a, l) => a + loanOwed(l, capital));
+
+  /// Everything that was put in: your money plus loans.
+  double get fundsIn => capitalIn + loansIn;
   double get spentAllTime => payments.where((p) => p.paid).fold(0, (a, p) => a + p.amountUsd);
-  double get capitalLeft => capitalIn - spentAllTime;
+  double get capitalLeft => fundsIn - spentAllTime - repaidTotal;
 
   /// All money in from sales, ever.
   double get salesAllTime => sales.where((s) => s.completed).fold(0, (a, s) => a + s.totalUsd);
@@ -177,7 +190,7 @@ class AppState extends ChangeNotifier {
 
   Map<String, double> get allocatedByCategory {
     final m = <String, double>{};
-    for (final c in capital.where((c) => !c.isDeposit)) {
+    for (final c in capital.where((c) => c.isAllocation)) {
       m[c.category] = (m[c.category] ?? 0) + c.amount;
     }
     return m;

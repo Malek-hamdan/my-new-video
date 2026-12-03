@@ -743,7 +743,17 @@ class _CapitalFormState extends State<CapitalForm> {
   late final amount = TextEditingController(text: widget.entry == null ? '' : _num(widget.entry!.amount));
   late final label = TextEditingController(text: widget.entry?.label);
   late String category = widget.entry?.category.isNotEmpty == true ? widget.entry!.category : 'Stock';
+  late DateTime? due = widget.entry?.due;
   bool tried = false;
+
+  String _reminderText() {
+    final at = Reminders.reminderTime(due!);
+    if (at == null) return 'This date has passed, so no reminder will be sent.';
+    final now = DateTime.now();
+    final diff = DateTime(at.year, at.month, at.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final when = diff == 0 ? 'today' : (diff == 1 ? 'tomorrow' : dayLabelPlain(at));
+    return 'Reminder $when at ${timeLabel(at)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -751,15 +761,19 @@ class _CapitalFormState extends State<CapitalForm> {
     final a = parseNum(amount.text);
     final editing = widget.entry != null;
     final deposit = kind == 'deposit';
+    final loan = kind == 'loan';
     return SheetFrame(
-      title: editing ? 'Edit entry' : (deposit ? 'Add capital' : 'Allocate budget'),
+      title: editing ? (loan ? 'Edit loan' : 'Edit entry') : (deposit ? 'Add capital' : (loan ? 'Add loan' : 'Allocate budget')),
       items: [
         SlidePicker(
-          options: const ['deposit', 'allocation'],
-          labels: const ['Money in', 'Budget for a category'],
+          options: const ['deposit', 'loan', 'allocation'],
+          labels: const ['My money', 'Loan', 'Budget'],
           selected: kind,
           onChanged: (v) => setState(() => kind = v),
         ),
+        if (loan)
+          Text('A loan adds money you can spend, and it stays in Debt until you repay it. It is not profit and not your own capital.',
+              style: subStyle.copyWith(fontSize: 12.5)),
         Field('Amount (USD)', Input(controller: amount, number: true, hint: '0', prefix: r'$ ', onChanged: (_) => setState(() {}))),
         AnimatedSize(
           duration: kMed,
@@ -771,8 +785,57 @@ class _CapitalFormState extends State<CapitalForm> {
                   child: Field('Category', CategoryGrid(selected: category, onChanged: (v) => setState(() => category = v))),
                 ),
         ),
-        Field(deposit ? 'Source' : 'Note', Input(controller: label, hint: deposit ? 'e.g. Owner savings, partner' : 'Optional')),
+        Field(
+          deposit ? 'Source' : (loan ? 'Who lent it' : 'Note'),
+          Input(controller: label, hint: deposit ? 'e.g. Owner savings, partner' : (loan ? 'e.g. Dani, bank' : 'Optional')),
+        ),
         DateTimeRow(value: date, onChanged: (d) => setState(() => date = d)),
+        AnimatedSize(
+          duration: kMed,
+          curve: kCurve,
+          child: !loan
+              ? const SizedBox(width: double.infinity)
+              : Field(
+                  'Pay back by · get a reminder ${Reminders.daysBefore} days before',
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(
+                        child: _Tapper(
+                          text: due == null ? 'Pick a date (optional)' : dateLabel(due!),
+                          icon: Icons.notifications_active_rounded,
+                          onTap: () async {
+                            final now = DateTime.now();
+                            final d = await showDatePicker(
+                              context: context,
+                              initialDate: due ?? now.add(const Duration(days: 30)),
+                              firstDate: now.subtract(const Duration(days: 30)),
+                              lastDate: now.add(const Duration(days: 1460)),
+                              builder: _pickerTheme,
+                            );
+                            if (d != null) setState(() => due = d);
+                          },
+                        ),
+                      ),
+                      if (due != null) ...[
+                        const SizedBox(width: 10),
+                        Pressable(
+                          onTap: () => setState(() => due = null),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
+                            child: const Icon(Icons.close_rounded, size: 20, color: C.mute),
+                          ),
+                        ),
+                      ],
+                    ]),
+                    if (due != null) ...[
+                      const SizedBox(height: 8),
+                      Text(_reminderText(), style: subStyle.copyWith(fontSize: 12)),
+                    ],
+                  ]),
+                ),
+        ),
         if (tried && a <= 0)
           const Text('Enter an amount to save.', style: TextStyle(color: C.down, fontSize: 12)).animate().shakeX(hz: 5, amount: 3),
       ],
@@ -792,20 +855,36 @@ class _CapitalFormState extends State<CapitalForm> {
               date: date,
               amount: a,
               label: label.text.trim(),
-              category: deposit ? '' : category,
+              category: kind == 'allocation' ? category : '',
+              due: loan ? due : null,
               by: widget.entry?.by ?? app.myId,
               byName: widget.entry?.byName ?? app.myName,
             );
             await guard(context, () => app.backend.saveCapital(e));
+            var allowed = true;
+            if (loan && due != null) allowed = await Reminders.instance.requestPermission();
             if (context.mounted) {
               Navigator.pop(context);
-              toast(context, deposit ? 'Capital added · ${money0(a)}' : '$category budget set · ${money0(a)}');
+              if (loan && due != null && !allowed) {
+                toast(context, 'Saved. Turn on notifications for this app in Android settings to get the reminder.',
+                    icon: Icons.notifications_off_rounded, color: C.gold);
+              } else {
+                toast(context, deposit ? 'Capital added · ${money0(a)}' : (loan ? 'Loan added · ${money0(a)}' : '$category budget set · ${money0(a)}'));
+              }
             }
           },
         ),
         if (editing)
           DeleteButton(onConfirm: () async {
-            await guard(context, () => app.backend.deleteCapital(widget.entry!.id));
+            await guard(context, () async {
+              // A loan takes its repayments with it, so nothing is left over.
+              if (widget.entry!.isLoan) {
+                for (final r in app.capital.where((x) => x.isRepayment && x.ref == widget.entry!.id)) {
+                  await app.backend.deleteCapital(r.id);
+                }
+              }
+              await app.backend.deleteCapital(widget.entry!.id);
+            });
             if (context.mounted) {
               Navigator.pop(context);
               toast(context, 'Entry deleted', icon: Icons.delete_rounded, color: C.down);

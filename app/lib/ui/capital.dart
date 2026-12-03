@@ -5,6 +5,7 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'forms.dart';
+import 'loans.dart';
 import 'widgets.dart';
 
 class CapitalScreen extends StatelessWidget {
@@ -15,12 +16,13 @@ class CapitalScreen extends StatelessWidget {
     final app = AppScope.of(context);
     final canEdit = app.role.canEditCapital;
     final invested = app.capitalIn;
+    final funds = app.fundsIn;
     final spent = app.spentAllTime;
     final alloc = app.allocatedByCategory;
     final spentBy = app.spentByCategory();
     final cats = categories.where((c) => (alloc[c.name] ?? 0) > 0 || (spentBy[c.name] ?? 0) > 0).toList();
-    final unallocated = invested - alloc.values.fold(0.0, (a, b) => a + b);
-    final usedFrac = invested <= 0 ? 0.0 : (spent / invested).clamp(0.0, 1.0);
+    final unallocated = funds - alloc.values.fold(0.0, (a, b) => a + b);
+    final usedFrac = funds <= 0 ? 0.0 : ((spent + app.repaidTotal) / funds).clamp(0.0, 1.0);
 
     final blocks = <Widget>[
       ScreenTitle(
@@ -37,6 +39,10 @@ class CapitalScreen extends StatelessWidget {
             const Label('Total capital invested'),
             const SizedBox(height: 6),
             RollingMoney(invested, style: mono(36, color: C.gold)),
+            if (app.loansIn > 0) ...[
+              const SizedBox(height: 4),
+              Text('+ ${money0(app.loansIn)} borrowed', style: subStyle.copyWith(fontSize: 12)),
+            ],
             const SizedBox(height: 14),
             _Bar(frac: usedFrac, color: usedFrac > .9 ? C.down : C.red, height: 10),
             const SizedBox(height: 10),
@@ -69,16 +75,22 @@ class CapitalScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Row(children: [
-            Expanded(child: _ActionChip(icon: Icons.add_card_rounded, label: 'Add capital', onTap: () => showSheet(context, const CapitalForm()))),
-            const SizedBox(width: 10),
-            Expanded(child: _ActionChip(icon: Icons.donut_large_rounded, label: 'Allocate', onTap: () => showSheet(context, const CapitalForm(kind: 'allocation')))),
+            Expanded(child: _ActionChip(icon: Icons.add_card_rounded, label: 'Capital', onTap: () => showSheet(context, const CapitalForm()))),
+            const SizedBox(width: 8),
+            Expanded(child: _ActionChip(icon: Icons.handshake_rounded, label: 'Loan', onTap: () => showSheet(context, const CapitalForm(kind: 'loan')))),
+            const SizedBox(width: 8),
+            Expanded(child: _ActionChip(icon: Icons.donut_large_rounded, label: 'Budget', onTap: () => showSheet(context, const CapitalForm(kind: 'allocation')))),
           ]),
         ),
+      if (app.loans.isNotEmpty) ...[
+        const Padding(padding: EdgeInsets.fromLTRB(18, 18, 18, 8), child: Label('Debt')),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: DebtCard()),
+      ],
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
         child: Row(children: [
           const Expanded(child: Label('Budget vs actual spend')),
-          if (invested > 0) Text('Unallocated ${money0(unallocated)}', style: subStyle.copyWith(fontSize: 11)),
+          if (funds > 0) Text('Unallocated ${money0(unallocated)}', style: subStyle.copyWith(fontSize: 11)),
         ]),
       ),
       if (cats.isEmpty)
@@ -105,22 +117,50 @@ class CapitalScreen extends StatelessWidget {
               for (final e in app.capital)
                 Pressable(
                   scale: .98,
-                  onTap: canEdit ? () => showSheet(context, CapitalForm(entry: e)) : null,
+                  onTap: canEdit ? () => openEntry(context, e) : null,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
                     child: Row(children: [
-                      Icon(e.isDeposit ? Icons.south_west_rounded : Icons.call_split_rounded, color: e.isDeposit ? C.up : categoryOf(e.category).color, size: 20),
+                      Icon(
+                        switch (e.kind) {
+                          'deposit' => Icons.south_west_rounded,
+                          'loan' => Icons.handshake_rounded,
+                          'repayment' => Icons.north_east_rounded,
+                          _ => Icons.call_split_rounded,
+                        },
+                        color: switch (e.kind) {
+                          'deposit' => C.up,
+                          'loan' => C.gold,
+                          'repayment' => C.down,
+                          _ => categoryOf(e.category).color,
+                        },
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(e.isDeposit ? (e.label.isEmpty ? 'Capital added' : e.label) : '${e.category} budget',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                          Text(
+                            switch (e.kind) {
+                              'deposit' => e.label.isEmpty ? 'Capital added' : e.label,
+                              'loan' => e.label.isEmpty ? 'Loan' : 'Loan · ${e.label}',
+                              'repayment' => e.label.isEmpty ? 'Loan repaid' : 'Repaid · ${e.label}',
+                              _ => '${e.category} budget',
+                            },
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                          ),
                           const SizedBox(height: 3),
                           Text(dateLabel(e.date), style: subStyle.copyWith(fontSize: 11.5)),
                         ]),
                       ),
-                      Text(e.isDeposit ? '+${money0(e.amount)}' : money0(e.amount), style: mono(14, color: e.isDeposit ? C.up : C.fg)),
+                      Text(
+                        switch (e.kind) {
+                          'deposit' || 'loan' => '+${money0(e.amount)}',
+                          'repayment' => '−${money0(e.amount)}',
+                          _ => money0(e.amount),
+                        },
+                        style: mono(14, color: switch (e.kind) { 'deposit' => C.up, 'loan' => C.gold, 'repayment' => C.down, _ => C.fg }),
+                      ),
                     ]),
                   ),
                 ),

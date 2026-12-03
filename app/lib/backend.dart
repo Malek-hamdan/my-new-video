@@ -289,6 +289,7 @@ class DemoBackend implements Backend {
     final cap = <CapitalEntry>[
       CapitalEntry(id: 'c0', kind: 'deposit', date: now.subtract(const Duration(days: 110)), amount: 4000, label: 'Owner savings', by: 'u0', byName: 'Owner'),
       CapitalEntry(id: 'c1', kind: 'deposit', date: now.subtract(const Duration(days: 40)), amount: 2000, label: 'Partner investment', by: 'u0', byName: 'Owner'),
+      CapitalEntry(id: 'l0', kind: 'loan', date: now.subtract(const Duration(days: 3)), amount: 45, label: 'Dani', due: now.add(const Duration(days: 30)), by: 'u0', byName: 'Owner'),
       for (final (i, e) in [('Stock', 2000.0), ('Printing', 1200.0), ('Ads', 1000.0), ('Delivery', 500.0), ('Packaging', 400.0)].indexed)
         CapitalEntry(id: 'a$i', kind: 'allocation', date: now.subtract(const Duration(days: 100)), amount: e.$2, category: e.$1, label: 'Budget', by: 'u0', byName: 'Owner'),
     ];

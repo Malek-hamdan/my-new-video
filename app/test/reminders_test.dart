@@ -50,4 +50,24 @@ void main() {
   test('message without a name still reads well', () {
     expect(Reminders.bodyFor(p, ''), startsWith("Good morning, please don't forget"));
   });
+
+  test('a loan is owed until it is repaid', () {
+    final loan = CapitalEntry(id: 'l1', kind: 'loan', date: DateTime(2026, 12, 3), amount: 45, label: 'Dani');
+    final repay1 = CapitalEntry(id: 'r1', kind: 'repayment', ref: 'l1', date: DateTime(2026, 12, 10), amount: 15);
+    final other = CapitalEntry(id: 'r2', kind: 'repayment', ref: 'zzz', date: DateTime(2026, 12, 10), amount: 99);
+    expect(loanOwed(loan, [loan]), 45);
+    expect(loanOwed(loan, [loan, repay1, other]), 30);
+    expect(loanOwed(loan, [loan, repay1, CapitalEntry(kind: 'repayment', ref: 'l1', date: DateTime(2026, 12, 20), amount: 99)]), 0);
+  });
+
+  test('loan and repayment keep their kind when read back', () {
+    expect(CapitalEntry.fromMap('a', {'kind': 'loan', 'amount': 45, 'date': DateTime(2026, 12, 3)}).isLoan, isTrue);
+    expect(CapitalEntry.fromMap('b', {'kind': 'repayment', 'ref': 'a', 'amount': 5, 'date': DateTime(2026, 12, 4)}).isRepayment, isTrue);
+    expect(CapitalEntry.fromMap('c', {'kind': 'deposit', 'amount': 5, 'date': DateTime(2026, 12, 4)}).isDeposit, isTrue);
+  });
+
+  test('loan reminder greets the person', () {
+    final loan = CapitalEntry(id: 'l1', kind: 'loan', date: DateTime(2026, 12, 3), amount: 45, label: 'Dani', due: DateTime(2027, 1, 15));
+    expect(Reminders.loanBodyFor(loan, 30, 'malek'), "Good morning Malek, please don't forget to repay Dani · \$30.00 · due Fri 15 Jan.");
+  });
 }

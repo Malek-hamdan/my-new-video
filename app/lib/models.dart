@@ -328,10 +328,18 @@ class Payment {
 
 /// kind: 'deposit' = money put into the business, 'allocation' = a budget
 /// set aside for one spending category.
+/// One line in the capital book. [kind] is:
+///  - `deposit`: your own money put into the business
+///  - `loan`: money borrowed, which you must give back
+///  - `repayment`: money given back on a loan ([ref] is the loan's id)
+///  - `allocation`: a budget set aside for one spending category
 class CapitalEntry {
-  final String id, kind, label, category, by, byName;
+  final String id, kind, label, category, ref, by, byName;
   final DateTime date;
   final double amount;
+
+  /// For a loan: when it has to be paid back (null = no deadline).
+  final DateTime? due;
 
   const CapitalEntry({
     this.id = '',
@@ -340,14 +348,21 @@ class CapitalEntry {
     required this.amount,
     this.label = '',
     this.category = '',
+    this.ref = '',
+    this.due,
     this.by = '',
     this.byName = '',
   });
 
   bool get isDeposit => kind == 'deposit';
+  bool get isAllocation => kind == 'allocation';
+  bool get isLoan => kind == 'loan';
+  bool get isRepayment => kind == 'repayment';
 
   Map<String, dynamic> toMap() => {
         'kind': kind,
+        'ref': ref,
+        'due': due,
         'date': date,
         'amount': amount,
         'label': label,
@@ -358,7 +373,9 @@ class CapitalEntry {
 
   factory CapitalEntry.fromMap(String id, Map<String, dynamic> m) => CapitalEntry(
         id: id,
-        kind: readStr(m['kind']) == 'allocation' ? 'allocation' : 'deposit',
+        kind: const {'allocation', 'loan', 'repayment'}.contains(readStr(m['kind'])) ? readStr(m['kind']) : 'deposit',
+        ref: readStr(m['ref']),
+        due: m['due'] == null ? null : readDate(m['due']),
         date: readDate(m['date']),
         amount: readNum(m['amount']),
         label: readStr(m['label']),
@@ -460,4 +477,11 @@ Map<String, int> stockDelta(Sale? before, Sale? after) {
   }
   d.removeWhere((_, v) => v == 0);
   return d;
+}
+
+/// How much of [loan] is still owed, after the repayments in [all].
+double loanOwed(CapitalEntry loan, Iterable<CapitalEntry> all) {
+  final paid = all.where((e) => e.isRepayment && e.ref == loan.id).fold(0.0, (a, e) => a + e.amount);
+  final left = loan.amount - paid;
+  return left < 0 ? 0 : left;
 }

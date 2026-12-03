@@ -60,6 +60,30 @@ class DashboardScreen extends StatelessWidget {
         ]),
       ),
       const WebsiteButton(),
+      if (app.debt > 0 && app.role.canEditCapital)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Pressable(
+            scale: .97,
+            onTap: () => app.tabRequest.value = 'Capital',
+            child: Panel(
+              color: C.gold.withValues(alpha: .08),
+              child: Row(children: [
+                const Icon(Icons.handshake_rounded, color: C.gold, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'You owe ${money0(app.debt)}${app.loans.where((l) => loanOwed(l, app.capital) > 0).length == 1 && app.loans.firstWhere((l) => loanOwed(l, app.capital) > 0).label.isNotEmpty ? ' to ${app.loans.firstWhere((l) => loanOwed(l, app.capital) > 0).label}' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: C.mute),
+              ]),
+            ),
+          ),
+        ),
       if (app.dueSoon.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
