@@ -670,8 +670,9 @@ function start(mighty, fresh, wid) {
   const w = curW();
   // normal runs start at the furthest level reached so far, unless asked to start over; worlds at their own.
   // Play Again goes back to where this run began (only a paid continue picks up where the ball was lost)
+  // a one-song world (Istanbul) is one piece, so it always starts from the run
   if (S.story || S.custom) S.startZ = 0;
-  else if (typeof mighty === 'boolean') S.startZ = w ? (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
+  else if (typeof mighty === 'boolean') S.startZ = w ? (w.oneSong ? 0 : (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len) : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
   applyTheme(S.wid || 'classic');
   ac(); reset();
   S.phase = 'play';
@@ -1319,7 +1320,7 @@ function step(dt) {
       if (S.story || S.custom) {}   // a story stage or a home-made track ends at its finish line (storyStep)
       else if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
         S.level++; S.levelZ += w.len; sfx.level();
-        if (S.level > (+load('rb_wlv_' + S.wid) || 1)) save('rb_wlv_' + S.wid, S.level);
+        if (!w.oneSong && S.level > (+load('rb_wlv_' + S.wid) || 1)) save('rb_wlv_' + S.wid, S.level);
         S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
         if (S.level > w.levels) startDrop();   // the world's finale: off the end of the track into its Rhythm World
         else say(`Level ${S.level}/${w.levels}\n${LEVEL_WORDS[(S.level - 2) % LEVEL_WORDS.length]}`, TH.msg);
