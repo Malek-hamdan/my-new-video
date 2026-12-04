@@ -18,6 +18,11 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #2457b3}
 .btn.alt{background:linear-gradient(180deg,#ff5fa2,#f72585);box-shadow:0 6px 0 #a0105a;font-size:22px;padding:12px 30px}
 .btn:disabled{filter:grayscale(1);opacity:.5}
+.btn.time{background:linear-gradient(180deg,#5ee7ff,#1b8fd6);box-shadow:0 6px 0 #0c4f80;font-size:20px;padding:10px 28px}
+#bolt{position:fixed;inset:0;background:#e8f0ff;opacity:0;pointer-events:none;z-index:3}
+.petPrev{width:100%;height:64px;border-radius:12px;margin:4px 0 2px;background:radial-gradient(circle at 50% 60%,#3a2a8a,#0b0820);font-size:40px;line-height:64px}
+.secTitle{grid-column:1/-1;text-align:left;font-weight:900;font-size:16px;margin:10px 2px 0}
+.secTitle small{display:block;font-weight:600;font-size:12px;opacity:.75}
 .btn.mighty{background:linear-gradient(180deg,#ff3355,#8a1a3a);box-shadow:0 6px 0 #4a0c24;font-size:22px;padding:12px 30px}
 .btn.small{font-size:18px;padding:9px 26px;background:#ffffff22;box-shadow:none}
 #mightyNote{font-size:14px;margin-top:-8px}
@@ -124,6 +129,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 <div id="powers" class="hidden"><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
 <div id="msg"></div>
 <div id="flash"></div>
+<div id="bolt"></div>
 <div id="heat"></div>
 
 <div id="loading" class="overlay">
@@ -140,6 +146,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <button class="btn small hidden" id="playFresh">Start from Level 1</button>
   <div class="menuRow"><button class="btn worlds" id="openWorlds">🌍 Worlds</button><button class="btn shop" id="openShop">🛒 Shop<i class="dot hidden" id="shopDot"></i></button></div>
   <button class="btn mighty" id="playMighty">💀 Mighty Level</button>
+  <button class="btn time" id="playTime">⏱️ Time Attack</button>
   <p id="mightyNote"></p>
   <button class="btn small" id="openSettings">⚙️ Settings</button>
   <p id="menuBest"></p>
@@ -165,7 +172,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 
 <div id="shop" class="overlay hidden">
   <div class="shopTop"><div class="shopTitle" id="shopTitle">SHOP</div><div class="bankPill" id="shopBank">💎 0</div></div>
-  <div class="tabs"><button data-t="balls" class="on">🔵<br>Balls</button><button data-t="trails">✨<br>Trails</button><button data-t="boosts">⚡<br>Boosts</button><button data-t="free">🎁<br>Free<i class="dot hidden" id="freeDot"></i></button><button data-t="worlds">🌍<br>Worlds</button></div>
+  <div class="tabs"><button data-t="balls" class="on">🔵<br>Balls</button><button data-t="trails">✨🐾<br>Extras</button><button data-t="boosts">⚡<br>Boosts</button><button data-t="free">🎁<br>Free<i class="dot hidden" id="freeDot"></i></button><button data-t="worlds">🌍<br>Worlds</button></div>
   <div id="shopList"></div>
   <div id="gift" class="hidden"><div class="gbox"><div class="gicon" id="giftIcon">🎁</div><div class="gtitle" id="giftTitle"></div><div class="gtext" id="giftText"></div><button class="buy green" id="giftOk">Nice!</button></div></div>
   <button class="btn" id="shopClose" style="margin:0 0 calc(env(safe-area-inset-bottom) + 14px)">Done</button>
@@ -372,7 +379,7 @@ const buzz = p => { if (vibeOff) return; try { navigator.vibrate && navigator.vi
 const S = { phase: 'loading', gems: 0, best: +(load('rb_best') || 0), bestMighty: +(load('rb_best_mighty') || 0), mightyOpen: load('rb_mighty') === '1',
   mighty: false, level: 1, levelZ: 0, startZ: 0, savedLevel: Math.max(1, +(load('rb_level') || 1)), shake: 0, combo: 0,
   bank: +(load('rb_bank') || 0), banked: 0, wid: null, wOwned: loadJSON('rb_wown', []), wDone: loadJSON('rb_wdone', []),
-  balls: loadJSON('rb_balls', ['classic']), skin: load('rb_skin') || 'classic', trails: loadJSON('rb_trails', ['none']), trail: load('rb_trail') || 'none', up: loadJSON('rb_up', {}), continues: 0, msgT: 0, endT: 0, endFell: false, dark: 0, hard: 0, turbo: 0, world: 'run', wt: 0, pulse: 0, rpts: 0, dips: [] };
+  balls: loadJSON('rb_balls', ['classic']), skin: load('rb_skin') || 'classic', trails: loadJSON('rb_trails', ['none']), trail: load('rb_trail') || 'none', pets: loadJSON('rb_pets', []), pet: load('rb_pet') || 'none', bestTime: +(load('rb_best_time') || 0), timed: false, up: loadJSON('rb_up', {}), continues: 0, msgT: 0, endT: 0, endFell: false, dark: 0, hard: 0, turbo: 0, world: 'run', wt: 0, pulse: 0, rpts: 0, dips: [] };
 let ball, rows, camX, parts, gen, cam, pulled, time = 0;
 
 function newRow() { return { cells: new Array(COLS).fill(FLOOR), gems: [], power: null, movers: [], tunnel: false, group: null, dirty: false }; }
@@ -484,6 +491,7 @@ function reset() {
   for (const p of parts || []) p.mesh.visible = false;
   parts = [];
   S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = [];
+  S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
   const w = curW();
   S.turbo = !w && S.startZ >= TURBO_AT ? 1 : 0;
@@ -495,7 +503,8 @@ function reset() {
 function hud() {
   $('dist').textContent = Math.floor(ball.z) + ' m';
   const w = curW();
-  $('lvl').textContent = w ? `${w.icon} ${Math.min(S.level, w.levels)}/${w.levels}` : (S.mighty ? '💀 ' : '') + 'Lv ' + S.level;
+  $('lvl').textContent = S.timed ? '⏱️ ' + Math.ceil(S.timeLeft) + ' s' : w ? `${w.icon} ${Math.min(S.level, w.levels)}/${w.levels}` : (S.mighty ? '💀 ' : '') + 'Lv ' + S.level;
+  $('lvl').style.color = S.timed && S.timeLeft < 10 ? '#ff5f7a' : '';
   if (S.world !== 'rhythm') $('lvbar').firstChild.style.width = clamp((ball.z - S.levelZ) / (w ? w.len : LEVEL_LEN), 0, 1) * 100 + '%';
   $('shield').textContent = ball.shield > 0 ? '🛡️ ' + Math.ceil(ball.shield) : '';
   $('magnet').textContent = ball.magnet > 0 ? '🧲 ' + Math.ceil(ball.magnet) : '';
@@ -503,7 +512,7 @@ function hud() {
   $('double').textContent = ball.double > 0 && !(ball.five > 0) ? '✖️2 ' + Math.ceil(ball.double) : '';
   $('five').textContent = ball.five > 0 ? '✖️5 ' + Math.ceil(ball.five) : '';
   $('gems').textContent = '💎 ' + (S.bank + S.gems - S.banked);
-  $('best').textContent = '🏆 ' + (S.mighty ? S.bestMighty : S.best);
+  $('best').textContent = '🏆 ' + (S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best);
   $('mute').textContent = muted ? '🔇' : '🔊';
 }
 function say(text, color) {
@@ -582,7 +591,8 @@ function start(mighty, fresh, wid) {
   } else if (S.mighty) say('MIGHTY LEVEL 💀', '#ff3355');
   else if (S.startZ > 0) say(`Level ${S.level}`, '#80ffdb');
   if (upLv('start')) ball.shield = 5;   // the shop's head-start shield
-  if (!w && !S.mighty && isRhythmLevel(S.level)) startDrop();   // resuming at a Rhythm World level
+  if (!w && !S.mighty && !S.timed && isRhythmLevel(S.level)) startDrop();   // resuming at a Rhythm World level
+  if (S.timed) say('⏱️ Time Attack!\n60 s · each 💎 = +1 s', '#5ee7ff');
   hud();
 }
 function goMenu() {
@@ -599,7 +609,7 @@ function menuUI() {
   $('playMighty').disabled = !S.mightyOpen;
   $('playMighty').textContent = S.mightyOpen ? '💀 Mighty Level' : '🔒 Mighty Level';
   $('mightyNote').textContent = S.mightyOpen ? 'Full speed, hard mode from the start' : `Reach Level ${MIGHTY_LEVEL} to unlock`;
-  $('menuBest').innerHTML = [S.best && 'Best: ' + S.best, S.bestMighty && '💀 Best: ' + S.bestMighty, S.bank && '💎 ' + S.bank].filter(Boolean).join('<br>');
+  $('menuBest').innerHTML = [S.best && 'Best: ' + S.best, S.bestMighty && '💀 Best: ' + S.bestMighty, S.bestTime && '⏱️ Best: ' + S.bestTime, S.bank && '💎 ' + S.bank].filter(Boolean).join('<br>');
 }
 // ---------- shop ----------
 // balls are looks only; the Royal Crown also opens the secret Golden Kingdom
@@ -667,7 +677,7 @@ function openBox() {
 }
 function renderShop() {
   $('shopBank').textContent = '💎 ' + S.bank.toLocaleString();
-  $('shopTitle').textContent = { balls: 'SHOP', trails: 'TRAILS', boosts: 'BOOSTS', free: 'FREE', worlds: 'WORLDS' }[shopTab];
+  $('shopTitle').textContent = { balls: 'SHOP', trails: 'EXTRAS', boosts: 'BOOSTS', free: 'FREE', worlds: 'WORLDS' }[shopTab];
   shopDots();
   for (const b of document.querySelectorAll('#shop .tabs button')) b.classList.toggle('on', b.dataset.t === shopTab);
   const L = $('shopList');
@@ -686,7 +696,13 @@ function renderShop() {
         : `<button class="buy ${r === 'legend' ? 'gold' : ''}" data-trail="${id}" ${S.bank < p ? 'disabled' : ''}>💎 ${p.toLocaleString()}</button>`;
       return `<div class="card ${eq ? 'eq' : ''}" style="--c:${c}"><div class="trailPrev"><i style="background:${css}"></i><b></b></div>` +
         `<div class="nm">${n}</div><div class="rl">${id === 'none' ? '&nbsp;' : label}</div>${btn}</div>`;
-    }).join('') + '</div>';
+    }).join('') + '<div class="secTitle">🐾 Pets<small>Flies beside you and grabs the gems in the lanes next to you</small></div>' +
+      [['none', 'No Pet', 'common', 0, '🚫'], ...PETS].map(([id, n, r, p, ic]) => {
+        const own = id === 'none' || S.pets.includes(id), eq = S.pet === id || (id === 'none' && !S.pets.includes(S.pet)), [c, label] = RARITY[r];
+        const btn = eq ? '<button class="buy eq">Equipped</button>' : own ? `<button class="buy own" data-upet="${id}">Use</button>`
+          : `<button class="buy gold" data-pet="${id}" ${S.bank < p ? 'disabled' : ''}>💎 ${p.toLocaleString()}</button>`;
+        return `<div class="card ${eq ? 'eq' : ''}" style="--c:${c}"><div class="petPrev">${ic}</div><div class="nm">${n}</div><div class="rl">${id === 'none' ? '&nbsp;' : label}</div>${btn}</div>`;
+      }).join('') + '</div>';
   } else if (shopTab === 'boosts') {
     L.innerHTML = UPS.map(([id, ic, n, txt, costs]) => {
       const lv = upLv(id), max = costs.length, cost = costs[lv];
@@ -731,6 +747,10 @@ $('shopList').onclick = e => {
     if (!spend(TRAILS.find(x => x[0] === d.trail)[3])) return;
     S.trails.push(d.trail); save('rb_trails', JSON.stringify(S.trails)); S.trail = d.trail; save('rb_trail', d.trail); sfx.power(); buzz([30, 30, 60]);
   } else if (d.utrail) { S.trail = d.utrail; save('rb_trail', d.utrail); sfx.gem(); }
+  else if (d.pet) {
+    if (!spend(PETS.find(x => x[0] === d.pet)[3])) return;
+    S.pets.push(d.pet); save('rb_pets', JSON.stringify(S.pets)); S.pet = d.pet; save('rb_pet', d.pet); applyPet(); sfx.power(); buzz([30, 30, 60]);
+  } else if (d.upet) { S.pet = d.upet; save('rb_pet', d.upet); applyPet(); sfx.gem(); }
   else if (d.up) {
     const u = UPS.find(x => x[0] === d.up); if (!spend(u[4][upLv(d.up)])) return;
     S.up[d.up] = upLv(d.up) + 1; save('rb_up', JSON.stringify(S.up)); sfx.power(); buzz([30, 30, 60]);
@@ -742,7 +762,7 @@ $('shopList').onclick = e => {
   else if (d.world) {
     if (!spend(WORLDS[d.world].price)) return;
     S.wOwned.push(d.world); save('rb_wown', JSON.stringify(S.wOwned)); sfx.power(); buzz([30, 30, 60]);
-  } else if (d.play) { $('shop').classList.add('hidden'); start(false, false, d.play); return; }
+  } else if (d.play) { $('shop').classList.add('hidden'); S.timed = false; start(false, false, d.play); return; }
   else if (d.crown) { shopTab = 'balls'; renderShop(); $('shopList').scrollTop = 1e5; return; }
   renderShop();
 };
@@ -778,18 +798,20 @@ function end(fell) {
 function showOver(fell) {
   S.phase = 'over';
   $('msg').classList.remove('show'); S.msgT = 0;
-  const sc = score(), best = S.mighty ? S.bestMighty : S.best, rec = sc > best;
-  if (rec && S.mighty) { S.bestMighty = sc; save('rb_best_mighty', sc); }
+  const sc = score(), best = S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best, rec = sc > best;
+  if (rec && S.timed) { S.bestTime = sc; save('rb_best_time', sc); }
+  else if (rec && S.mighty) { S.bestMighty = sc; save('rb_best_mighty', sc); }
   else if (rec) { S.best = sc; save('rb_best', sc); }
   $('overIcon').textContent = fell ? '🕳️' : '💥';
-  $('overTitle').textContent = S.world === 'rhythm' ? 'Missed the beat!' : fell ? 'You Fell!' : 'Crashed!';
+  $('overTitle').textContent = S.timeUp ? "Time's Up!" : S.world === 'rhythm' ? 'Missed the beat!' : fell ? 'You Fell!' : 'Crashed!';
+  if (S.timeUp) $('overIcon').textContent = '⏱️';
   $('finalScore').textContent = sc;
   $('finalInfo').innerHTML = `Level ${S.level} · ${Math.floor(ball.z - S.startZ)} m + ${S.gems} 💎 × 10<br>` + (rec ? '🎉 New record!' : 'Best: ' + best);
   // gems from every run go to a saved bank, which pays for second chances
   S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
   const cost = contCost();
   $('cont').textContent = `Second Chance ❤️  ${cost} 💎`;
-  $('cont').disabled = S.bank < cost;
+  $('cont').disabled = S.bank < cost; $('cont').classList.toggle('hidden', S.timeUp);   // no buying back time
   $('bank').textContent = S.bank >= cost ? `You have ${S.bank} 💎` : `You have ${S.bank} 💎 (need ${cost})`;
   $('over').classList.remove('hidden');
   hud();
@@ -835,9 +857,10 @@ cv.addEventListener('pointerup', up);
 cv.addEventListener('pointercancel', up);
 addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'ArrowUp' || e.key === ' ') jump(); });
 addEventListener('keyup', e => { keys[e.key] = false; });
-$('play').onclick = () => start(false);
-$('playFresh').onclick = () => start(false, true);
-$('playMighty').onclick = () => start(true);
+$('play').onclick = () => { S.timed = false; start(false); };
+$('playFresh').onclick = () => { S.timed = false; start(false, true); };
+$('playMighty').onclick = () => { S.timed = false; start(true); };
+$('playTime').onclick = () => { S.timed = true; start(false, true); };
 $('again').onclick = () => start();
 $('home').onclick = goMenu;
 $('cont').onclick = revive;
@@ -948,6 +971,13 @@ function update(dt) {
 }
 function step(dt) {
   time += dt;
+  // Time Attack: the clock runs down while rolling; gems put time back on it
+  if (S.timed && S.phase === 'play' && S.world === 'run') {
+    S.timeLeft -= dt;
+    if ((S.hudT = (S.hudT || 0) - dt) < 0) { S.hudT = 0.2; hud(); }
+    if (S.timeLeft <= 0) { S.timeLeft = 0; S.timeUp = true; sfx.level(); buzz([80, 60, 160]); say("Time's up! ⏱️", '#5ee7ff'); end(false); }
+  }
+  if (S.phase === 'play' && S.world !== 'rhythm') skyStep(dt);
   if (S.msgT > 0) { S.msgT -= dt; if (S.msgT <= 0) $('msg').classList.remove('show'); }
   if (S.phase === 'ending') { S.endT -= dt; if (S.endT <= 0) showOver(S.endFell); }
   if (S.phase === 'menu' || S.phase === 'loading') { ball.z += 6 * dt; ball.rot += 6 * dt / R; ball.x = Math.sin(time * 0.8) * 1.2; }
@@ -1017,7 +1047,8 @@ function step(dt) {
       // boxes and sliding walls: hit from the front or side unless riding over the top
       if (b.y < BLOCK_H - BOX_STEP) boxesNear((x0, x1, j, r, k, m) => {
         if (b.z + R * 0.7 < j * ROW + 0.3 || b.z - R * 0.7 > j * ROW + ROW - 0.3) return false;
-        if (Math.abs(b.x - clamp(b.x, x0, x1)) >= R * 0.7) return false;
+        const gap = Math.abs(b.x - clamp(b.x, x0, x1));
+        if (gap >= R * 0.7) { if (gap < R * 0.7 + 0.3) nearMiss(m || j * 8 + k); return false; }
         if (b.shield > 0) {
           if (m) m.gone = true; else r.cells[k] = FLOOR;
           r.dirty = true; b.shield = 0; S.shake = 0.2;
@@ -1076,14 +1107,14 @@ function step(dt) {
         sfx.zap(); buzz([40, 30, 40, 30, 120]); say('Zapped! ⚡', '#ff3355'); end(false);
       }
       // gems and power-ups
-      const reach = b.magnet > 0 ? [i, i + 1, i + 2, i + 3] : [i, i + 1];
+      const reach = b.magnet > 0 || pet ? [i, i + 1, i + 2, i + 3] : [i, i + 1];
       for (const j of reach) {
         const r2 = rowAt(j);
         r2.gems = r2.gems.filter(k => {
           const gx = k - HALF + 0.5, gz = j * ROW + 1;
-          if (b.magnet > 0) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }
+          if (b.magnet > 0 || (pet && Math.abs(gx - b.x) < 1.8 && gz - b.z < 5)) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }   // the magnet, or the pet
           if (Math.abs(gx - b.x) < 0.65 && Math.abs(gz - b.z) < 0.7 && b.y < 1.2) {
-            S.gems += gemValue(); sfx.gem(); buzz(8);
+            S.gems += gemValue(); sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
             hideGemMesh(r2, k);
             burst(gx, 0.6, gz, [0x80ffdb, 0xffffff, 0x4cc9f0], 12, 2.5);
             return false;
@@ -1133,7 +1164,7 @@ function step(dt) {
         const k = Math.min(1, dt * 9);
         g.x += (b.x - g.x) * k; g.y += (b.y + R - g.y) * k; g.z += (b.z - g.z) * k;
         if (Math.hypot(g.x - b.x, g.z - b.z) > 0.35) return true;
-        S.gems += gemValue(); sfx.gem(); buzz(8);
+        S.gems += gemValue(); sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
         if (g.mesh) scene.remove(g.mesh);
         return false;
       });
@@ -1146,9 +1177,9 @@ function step(dt) {
         else say(`Level ${S.level}/${w.levels}\n${LEVEL_WORDS[(S.level - 2) % LEVEL_WORDS.length]}`, TH.msg);
       } else if (!w && b.z - S.levelZ >= LEVEL_LEN - early) {
         S.level++; S.levelZ += LEVEL_LEN; sfx.level();
-        if (!S.mighty && S.level > S.savedLevel) { S.savedLevel = S.level; save('rb_level', S.level); }
+        if (!S.mighty && !S.timed && S.level > S.savedLevel) { S.savedLevel = S.level; save('rb_level', S.level); }
         S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
-        if (!S.mighty && isRhythmLevel(S.level)) startDrop();
+        if (!S.mighty && !S.timed && isRhythmLevel(S.level)) startDrop();
         else if (!S.mighty && S.level >= MIGHTY_LEVEL && !S.mightyOpen) {
           S.mightyOpen = true; save('rb_mighty', '1');
           say(`Level ${S.level}!\nMighty Level unlocked 💀\nLasers ahead ⚡`, '#ff3355'); buzz([80, 60, 80, 60, 160]);
@@ -1406,7 +1437,7 @@ function initWorld() {
   for (let i = 0; i < 160; i++) partPool.push(new THREE.Mesh(GEO.part, MAT.boxEdge));
   partPool.forEach(m => { m.visible = false; scene.add(m); });
   MAT.partFor = c => partMats[c] || (partMats[c] = new THREE.MeshBasicMaterial({ color: c }));
-  initTrail();
+  initTrail(); initSky(); applyPet();
   initCity();
   applySkin();
 }
@@ -1643,6 +1674,12 @@ function burst(x, y, z, cols, n, sp) {
   }
 }
 
+// a box only just missed: the world slows for a moment
+function nearMiss(key) {
+  if (S.nmKey === key || S.world !== 'run' || time - S.nmT < 3) { S.nmKey = key; return; }
+  S.nmKey = key; S.nmT = time; S.slowmo = 0.6;
+  say('Close call! 😮', '#9fd8ff'); tone(420, 0.6, 'sine', 0.2, 90); noise(0.5, 0.25, 600); buzz(25);
+}
 // ---------- the ball's trail ----------
 // glowing specks laid along the ball's path (filling the gap at high speed), fading and shrinking away
 const TRAIL_FX = {
@@ -1683,6 +1720,155 @@ function trailUpdate() {
   trailLast.copy(pos);
 }
 
+// ---------- the sky: day and night, storms ----------
+// On the main track the sky turns through the day: the purple dusk, night (dark, the ball lights the
+// road ahead), dawn and full day. Now and then a storm blows in with rain, lightning and thunder.
+const DAY = [
+  { sky: ['#07051a', '#1d0b52', '#5a1291', '#3a1078', '#14082e'], fog: 0x3a1078, hemi: [0xb8a8ff, 0x1a0630], hi: 0.8, sun: 0.85, stars: 1, night: 0 },
+  { sky: ['#000005', '#03031a', '#0a0a30', '#080828', '#010106'], fog: 0x06061a, hemi: [0x5050a0, 0x05050f], hi: 0.22, sun: 0.12, stars: 1, night: 1 },
+  { sky: ['#1b2a5e', '#5a4a9a', '#ff9a76', '#ffb38a', '#3a2a5a'], fog: 0xc0849a, hemi: [0xffd0c0, 0x3a2040], hi: 0.85, sun: 0.8, stars: 0.15, night: 0 },
+  { sky: ['#1f6fd6', '#4f9fee', '#bfe3ff', '#d8efff', '#6a8fc0'], fog: 0x9fcdf2, hemi: [0xffffff, 0x50607a], hi: 1.05, sun: 1.05, stars: 0, night: 0 }];
+const DAY_HOLD = 50, DAY_BLEND = 12, SKY_OFF = [0, 0.3, 0.46, 0.5, 1];
+let skyCv, skyCtx, skyTex, skyKey = '', headLight, rain, rainSnd = null, pet = null;
+let cA, cB;
+function initSky() {
+  cA = new THREE.Color(); cB = new THREE.Color();
+  skyCv = document.createElement('canvas'); skyCv.width = 2; skyCv.height = 256; skyCtx = skyCv.getContext('2d');
+  skyTex = new THREE.CanvasTexture(skyCv);
+  headLight = new THREE.SpotLight(0xfff0d0, 0, 55, 0.5, 0.6, 1); scene.add(headLight, headLight.target);   // always there (off by day), so no shader rebuild at nightfall
+  const n = 1400, pos = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) { const x = rand(-14, 14), y = rand(-4, 26), z = rand(-50, 4); pos.set([x, y, z, x - 0.05, y + 1.1, z + 0.4], i * 6); }   // the track runs toward -z
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xe4eeff, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+}
+// where the day is (an index into DAY, and how far into the blend to the next)
+function dayAt(t) {
+  const seg = DAY_HOLD + DAY_BLEND, k = Math.floor(t / seg) % DAY.length, u = clamp((t % seg - DAY_HOLD) / DAY_BLEND, 0, 1);
+  return [DAY[k], DAY[(k + 1) % DAY.length], u * u * (3 - 2 * u)];
+}
+const stormy = () => !S.wid || S.wid === 'neon';
+function skyStep(dt) {
+  if (!S.wid) S.dayT += dt;
+  if (!stormy()) return;
+  S.stormT -= dt;
+  if (S.stormT <= 0) {
+    if (S.storm > 0) { S.storm = 0; S.stormT = rand(70, 140); }
+    else { S.storm = 1; S.stormT = rand(18, 26); say('Storm! ⛈️', '#b8d0ff'); }
+  }
+  S.stormK += (S.storm - S.stormK) * Math.min(1, dt * 0.6);
+  if (S.storm && (S.boltT -= dt) <= 0) {   // lightning, then its thunder a moment later
+    S.boltT = rand(2.5, 7); S.bolt = 1; buzz(15);
+    const far = rand(0.25, 1.3); setTimeout(() => noise(2.4, Math.min(0.9, 0.45 / far), 260), far * 1000); tone(48, 1.6, 'sine', 0.3, 28, far);
+  }
+  S.bolt = Math.max(0, S.bolt - dt * 4);
+}
+function rainNoise(on) {
+  const a = ac(); if (!a) return;
+  if (!rainSnd) {
+    const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), ch = b.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(); src.buffer = b; src.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 0.4;
+    const g = a.createGain(); g.gain.value = 0; src.connect(f).connect(g).connect(a.destination); src.start();
+    rainSnd = g;
+  }
+  rainSnd.gain.value = muted ? 0 : on * 0.09;
+}
+function skyRender(dt) {
+  const classic = !S.wid, b = ball;
+  let night = 0;
+  if (classic) {
+    const [k0, k1, u] = dayAt(S.dayT), key = (S.dayT / 0.25 | 0) + '';
+    night = k0.night + (k1.night - k0.night) * u;
+    if (key !== skyKey || scene.background !== skyTex) {   // repaint the sky a few times a second
+      skyKey = key;
+      const gr = skyCtx.createLinearGradient(0, 0, 0, 256);
+      SKY_OFF.forEach((o, i) => gr.addColorStop(o, '#' + cA.set(k0.sky[i]).lerp(cB.set(k1.sky[i]), u).getHexString()));
+      skyCtx.fillStyle = gr; skyCtx.fillRect(0, 0, 2, 256); skyTex.needsUpdate = true; scene.background = skyTex;
+    }
+    FOG_N.set(k0.fog).lerp(cA.set(k1.fog), u);
+    hemi.color.set(k0.hemi[0]).lerp(cA.set(k1.hemi[0]), u); hemi.groundColor.set(k0.hemi[1]).lerp(cA.set(k1.hemi[1]), u);
+    hemi.intensity = (k0.hi + (k1.hi - k0.hi) * u) * (1 - 0.55 * S.dark);
+    sun.intensity = (k0.sun + (k1.sun - k0.sun) * u) * (1 - 0.6 * S.dark);
+    const st = starGroup.children[0].material; st.opacity = k0.stars + (k1.stars - k0.stars) * u;
+    sunSprite.material.opacity = 1 - night;
+  }
+  // the ball's headlight at night
+  headLight.intensity = night * 3.2;
+  if (night > 0.01) { headLight.position.copy(ballGroup.position).y += 0.9; Wp(b.x * 0.6, 0, b.z + 22, headLight.target.position); }
+  ballLight.intensity = 1.4 + night * 2.5;
+  // storm: darker, grey air, rain falling around the camera, lightning
+  const sk = stormy() && S.world !== 'rhythm' ? S.stormK : 0;
+  rain.visible = sk > 0.02;
+  if (rain.visible) {
+    rain.material.opacity = 0.8 * sk; rain.position.copy(camera.position);
+    const p = rain.geometry.attributes.position.array, fall = 30 * dt, back = b.speed * dt * 0.15;
+    for (let i = 0; i < p.length; i += 6) {
+      p[i + 1] -= fall; p[i + 4] -= fall; p[i + 2] += back; p[i + 5] += back;
+      if (p[i + 1] < -4) { const x = rand(-14, 14), z = rand(-50, 4); p.set([x, 26, z, x - 0.05, 27.1, z + 0.4], i); }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+    scene.fog.color.lerp(cA.set(0x2a2f3a), 0.55 * sk); hemi.intensity *= 1 - 0.35 * sk; sun.intensity *= 1 - 0.5 * sk;
+  }
+  hemi.intensity += S.bolt * 2.2 * sk;
+  $('bolt').style.opacity = (S.bolt * S.bolt * 0.55 * sk).toFixed(3);
+  rainNoise(S.phase === 'play' ? sk : 0);
+}
+
+// ---------- pets ----------
+// a little companion that flies beside the ball and pulls in gems from the lanes next to it (very dear)
+const PETS = [['fairy', 'Fairy', 'epic', 15000, '🧚'], ['ufo', 'Mini UFO', 'legend', 30000, '🛸'], ['phoenix', 'Phoenix', 'royal', 60000, '🔥']];
+function makePet(id) {
+  const g = new THREE.Group(), wings = [];
+  const glow = c => new THREE.MeshBasicMaterial({ color: c });
+  if (id === 'fairy') {
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), glow(0xfff3b0)));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.25, depthWrite: false })); g.add(halo);
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      w.scale.set(1, 0.6, 1); w.position.set(s * 0.15, 0.05, 0); w.rotation.y = s * 0.6; g.add(w); wings.push([w, s]);
+    }
+  } else if (id === 'ufo') {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 12), new THREE.MeshStandardMaterial({ color: 0xc8d0da, metalness: 0.8, roughness: 0.25 }));
+    body.scale.set(1, 0.28, 1); g.add(body);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7ff6ff, transparent: true, opacity: 0.75 }));
+    dome.position.y = 0.04; g.add(dome);
+    for (let k = 0; k < 8; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), glow(k % 2 ? 0xff4fd8 : 0x5ee7ff)); l.position.set(Math.cos(k / 8 * 6.283) * 0.24, -0.01, Math.sin(k / 8 * 6.283) * 0.24); g.add(l); }
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ff6ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = -0.27; g.add(beam);
+  } else {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), glow(0xffb020)); body.scale.set(0.8, 0.8, 1.4); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), glow(0xffd060)); head.position.set(0, 0.07, 0.17); g.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 8), glow(0xff5a00)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.06, 0.26); g.add(beak);
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.42, 0.05); sh.lineTo(0.3, -0.06); sh.lineTo(0.12, -0.08); sh.lineTo(0, -0.05);
+      const w = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xff6a10, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+      w.scale.x = s; w.rotation.x = -Math.PI / 2; g.add(w); wings.push([w, s]);
+    }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 8), glow(0xff3a00)); tail.rotation.x = -Math.PI / 2; tail.position.z = -0.25; g.add(tail);
+  }
+  g.userData = { id, wings };
+  return g;
+}
+function applyPet() {
+  if (pet) { scene.remove(pet); pet = null; }
+  if (PETS.some(x => x[0] === S.pet) && S.pets.includes(S.pet)) { pet = makePet(S.pet); scene.add(pet); pet.position.copy(ballGroup.position); }
+}
+function petRender(dt) {
+  if (!pet) return;
+  // keeps pace with the ball (no lag along the track), drifting across to whichever side has room
+  const b = ball, bob = Math.sin(time * 3) * 0.12;
+  S.petX = (S.petX || -0.95) + ((b.x > 1 ? 0.95 : -0.95) - (S.petX || -0.95)) * Math.min(1, dt * 4);
+  Wp(b.x + S.petX, b.y + 1.1 + bob, b.z + 0.4, pet.position);
+  const a = Wp(0, 0, b.z - 1), c = Wp(0, 0, b.z + 1); pet.rotation.y = Math.atan2(c.x - a.x, c.z - a.z);
+  const id = pet.userData.id;
+  for (const [w, s] of pet.userData.wings) id === 'fairy' ? (w.rotation.y = s * (0.6 + 0.5 * Math.sin(time * 30))) : (w.rotation.z = s * 0.5 * Math.sin(time * 12));
+  if (id === 'ufo') pet.rotation.y = time * 4;
+  if (id === 'phoenix' && Math.random() < 0.35 && !b.dead) burst(b.x + S.petX, b.y + 1.1, b.z - 0.9, [0xff6a00, 0xffd060], 1, 0.4);
+  pet.visible = !b.dead;
+}
+
 // scenery beside the track, the same each time a row is rebuilt
 function addDecor(grp, i, zc) {
   const h = k => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -1713,7 +1899,7 @@ function applyTheme(id) {
   scene.background = skyTexs[id] || (skyTexs[id] = canvasTex(4, 512, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); for (const [o, c] of TH.sky) gr.addColorStop(o, c); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }));
-  hemi.color.set(TH.hemi[0]); hemi.groundColor.set(TH.hemi[1]);
+  hemi.color.set(TH.hemi[0]); hemi.groundColor.set(TH.hemi[1]); if (sunSprite) sunSprite.material.opacity = 1;
   sunSprite.material.map = canvasTex(128, 128, (g, w) => {
     const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
     gr.addColorStop(0, `rgba(${TH.sun},1)`); gr.addColorStop(0.25, `rgba(${TH.sun},.8)`); gr.addColorStop(1, `rgba(${TH.sun},0)`);
@@ -1984,6 +2170,7 @@ function render() {
   const fov = 62 + clamp((b.speed - 24) * 0.45, 0, 16);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   sun.intensity = 0.85 - 0.5 * S.dark;
+  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); }
   const earthOn = S.wid === 'golden' && window.EARTH && EARTH.ready();
   starGroup.visible = !earthOn;
   if (earthOn) {
@@ -2133,7 +2320,7 @@ const flash = (on) => $('flash').classList.toggle('on', on);
 const DROP_RUN = 120, DROP_CLEAR = 70;   // the finale starts 120 m before the edge, to ease off the speed; the last 140 m are clear
 const DROP_D = 32, DROP_VY = 9, DROP_G = 13;   // the Rhythm World is 32 m below the edge; the leap off the ramp
 function dropEdge() {
-  if (S.world !== 'run' || S.mighty) return null;
+  if (S.world !== 'run' || S.mighty || S.timed) return null;
   const w = curW();
   if (w) return S.level === w.levels ? S.levelZ + w.len : null;
   return isRhythmLevel(S.level + 1) ? S.levelZ + LEVEL_LEN : null;
@@ -2409,7 +2596,8 @@ function frame(now) {
   // the frame-rate cap: skip screen refreshes until the next frame is due, keeping the average on the
   // chosen rate even when it doesn't divide the screen's refresh rate (40 on a 60 Hz screen)
   if (fps < 120) { const iv = 1000 / fps; if (now < nextAt - 2) return; nextAt = Math.max(nextAt + iv, now - iv / 2); }
-  const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  let dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  if (S.slowmo > 0) { S.slowmo -= dt; dt *= S.phase === 'play' ? 0.3 : 1; }   // a near miss: slow motion for a moment
   // Auto quality: if the first second of the menu runs slow, drop shadows and resolution
   if (!perf.done && quality === 'auto' && S.phase === 'menu') {
     perf.n++; if (perf.n > 10) perf.sum += now - perf.prev; perf.prev = now;
