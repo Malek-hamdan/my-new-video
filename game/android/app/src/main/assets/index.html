@@ -18,6 +18,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #2457b3}
 .btn.alt{background:linear-gradient(180deg,#ff5fa2,#f72585);box-shadow:0 6px 0 #a0105a;font-size:22px;padding:12px 30px}
 .btn:disabled{filter:grayscale(1);opacity:.5}
+.btn.turk{background:linear-gradient(180deg,#ff3b4e,#c8102e);box-shadow:0 6px 0 #7a0a18;font-size:20px;padding:10px 28px}
 .btn.time{background:linear-gradient(180deg,#5ee7ff,#1b8fd6);box-shadow:0 6px 0 #0c4f80;font-size:20px;padding:10px 28px}
 #bolt{position:fixed;inset:0;background:#e8f0ff;opacity:0;pointer-events:none;z-index:3}
 .petPrev{width:100%;height:64px;border-radius:12px;margin:4px 0 2px;background:radial-gradient(circle at 50% 60%,#3a2a8a,#0b0820);font-size:40px;line-height:64px}
@@ -146,8 +147,9 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <button class="btn small hidden" id="playFresh">Start from Level 1</button>
   <div class="menuRow"><button class="btn worlds" id="openWorlds">🌍 Worlds</button><button class="btn shop" id="openShop">🛒 Shop<i class="dot hidden" id="shopDot"></i></button></div>
   <button class="btn mighty" id="playMighty">💀 Mighty Level</button>
-  <button class="btn time" id="playTime">⏱️ Time Attack</button>
   <p id="mightyNote"></p>
+  <button class="btn time" id="playTime">⏱️ Time Attack</button>
+  <button class="btn turk" id="playTurkey">🇹🇷 Istanbul · Sebebi Yar</button>
   <button class="btn small" id="openSettings">⚙️ Settings</button>
   <p id="menuBest"></p>
 </div>
@@ -242,7 +244,12 @@ const WORLDS = {
   space: { n: 'Space', icon: '🪐', price: 3200, levels: 3, len: 2000, mul: 1.8, cap: 62, hard: 0.85, hop: 10, reward: 1200,
     lasers: true, lowG: true, gaps: true, chips: ['🪐 Low gravity', '🕳️ Gaps everywhere'] },
   golden: { n: 'Golden Kingdom', icon: '👑', needBall: 'royal', levels: 4, len: 2000, mul: 2.0, cap: 68, hard: 1, hop: 11, reward: 3000,
-    icicles: true, cracks: true, jets: true, lasers: true, walls: true, sway: true, fade: true, chips: ['👑 Hardest track', '⚡ Everything at once'] } };
+    icicles: true, cracks: true, jets: true, lasers: true, walls: true, sway: true, fade: true, chips: ['👑 Hardest track', '⚡ Everything at once'],
+    runSong: 'golden_run', runSpan: 128.7 },
+  // Istanbul: open from the start, from its own button on the menu. The song plays from its start on the
+  // run past the mosques, and the Rhythm World at the end picks it up from 1:08 for the hops
+  turkey: { n: 'Istanbul', icon: '🇹🇷', levels: 1, len: 2200, mul: 1.3, cap: 46, hard: 0.3, hop: 8, reward: 500,
+    runSong: 'turkey_run', runSpan: 66, chips: ['🕌 Mosques and lanterns', '🎵 Sebebi Yar'] } };
 const WORLD_ORDER = ['ice', 'lava', 'neon', 'space', 'golden'];
 function curW() { return S.wid ? WORLDS[S.wid] : null; }
 // the real Earth behind the Golden Kingdom, loaded the first time the Kingdom is played
@@ -365,13 +372,13 @@ function runMusicStop(fade) {
 }
 function runMusicStart() {
   runMusicStop();
-  const a = ac(), song = window.SONGS && SONGS.golden_run;
-  if (!a || !song || !song.buf || window.__dtClock || S.wid !== 'golden' || S.world !== 'run' || S.phase !== 'play') return;
+  const w = curW(), a = ac(), song = w && w.runSong && window.SONGS && SONGS[w.runSong];
+  if (!a || !song || !song.buf || window.__dtClock || S.world !== 'run' || S.phase !== 'play') return;
   if (!RM.gain) { RM.gain = a.createGain(); RM.gain.connect(a.destination); }
   RM.gain.gain.cancelScheduledValues(a.currentTime); RM.gain.gain.setValueAtTime(0, a.currentTime); RM.gain.gain.linearRampToValueAtTime(muted ? 0 : 0.75, a.currentTime + 1.5);
-  const w = WORLDS.golden, p = clamp(ball.z / (w.levels * w.len), 0, 1);
+  const p = clamp(ball.z / (w.levels * w.len), 0, 1);
   const src = a.createBufferSource(); src.buffer = song.buf; src.connect(RM.gain);
-  src.start(a.currentTime + 0.05, Math.min(song.buf.duration - 1, p * 128.7)); RM.src = src;
+  src.start(a.currentTime + 0.05, Math.min(song.buf.duration - 1, p * w.runSpan)); RM.src = src;
 }
 const buzz = p => { if (vibeOff) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
@@ -544,6 +551,7 @@ async function prepWorld(id) {
   $('loading').classList.remove('hidden', 'fade'); S.phase = 'loading';
   await nextFrame();
   await loadSong(id);
+  if (id === 'turkey') await loadSong('turkey_run');
   setProgress(25, 'Building world…'); await nextFrame();
   applyTheme(id); warmUp(); await nextFrame();
   if (id === 'golden') {
@@ -585,7 +593,8 @@ function start(mighty, fresh, wid) {
   for (const id of ['hud', 'powers', 'lvbar']) $(id).classList.remove('hidden');
   for (const id of ['shop', 'wdone']) $(id).classList.add('hidden');
   if (w) {
-    loadSong(S.wid); if (S.wid === 'golden') { loadEarth(); S.eMsg = 0; loadSong('golden_run').then(runMusicStart); }
+    loadSong(S.wid); if (S.wid === 'golden') { loadEarth(); S.eMsg = 0; }
+    if (w.runSong) loadSong(w.runSong).then(runMusicStart);
     if (S.level > w.levels) startDrop();   // resuming at the world's finale
     else say(`${w.icon} ${w.n}\nLevel ${S.level}/${w.levels}`, TH.msg);
   } else if (S.mighty) say('MIGHTY LEVEL 💀', '#ff3355');
@@ -861,6 +870,7 @@ $('play').onclick = () => { S.timed = false; start(false); };
 $('playFresh').onclick = () => { S.timed = false; start(false, true); };
 $('playMighty').onclick = () => { S.timed = false; start(true); };
 $('playTime').onclick = () => { S.timed = true; start(false, true); };
+$('playTurkey').onclick = () => { S.timed = false; start(false, false, 'turkey'); };
 $('again').onclick = () => start();
 $('home').onclick = goMenu;
 $('cont').onclick = revive;
@@ -1235,7 +1245,10 @@ const THEMES = {
     box: [0x6a5acd, 0x2a1a7a, 0xc77dff], mover: [0xc77dff, 0x4a1a7a, 0xffffff], tiles: { a: 0x2d2466, b: 0x4a2a9a, rail: 0x4cc9f0 }, fast: 0xc77dff, msg: '#c77dff', decor: 'space' },
   golden: { sky: [[0, '#1a0830'], [0.3, '#4a1a6b'], [0.47, '#ff8c5a'], [0.52, '#c8648a'], [1, '#2a0a30']], fog: 0xc8648a, fogH: 0xc8648a,
     a: 0xfff4d6, b: 0xe0a83a, side: 0x8a5a10, ta: 0xd8b878, tb: 0xc09040, rail: 0xffd166, hemi: [0xfff0c8, 0x4a1a30], sun: '255,200,90', stars: 0.4,
-    box: [0xfffaf0, 0x6a4a10, 0xffd166], mover: [0xffc300, 0x7a5000, 0xffffff], tiles: { a: 0xffe8a3, b: 0xb36b00, rail: 0xffd166 }, fast: 0xffffff, msg: '#ffd166', decor: 'golden' } };
+    box: [0xfffaf0, 0x6a4a10, 0xffd166], mover: [0xffc300, 0x7a5000, 0xffffff], tiles: { a: 0xffe8a3, b: 0xb36b00, rail: 0xffd166 }, fast: 0xffffff, msg: '#ffd166', decor: 'golden' },
+  turkey: { sky: [[0, '#0b1640'], [0.28, '#2a2f78'], [0.42, '#c8507a'], [0.48, '#ff9a4a'], [0.52, '#d0606a'], [1, '#1a1030']], fog: 0x8a4a6a, fogH: 0x8a4a6a,
+    a: 0xd81e34, b: 0xf4ede4, side: 0x7a0a18, ta: 0xa8142a, tb: 0xc8bcb0, rail: 0xffd166, hemi: [0xffe0c8, 0x2a1a40], sun: '255,170,90', stars: 0.5,
+    box: [0x1f5fbf, 0x0a2a6a, 0x40e0d0], mover: [0x40e0d0, 0x0a5a5a, 0xffffff], tiles: { a: 0xd81e34, b: 0xf4ede4, rail: 0xffd166 }, fast: 0x40e0d0, msg: '#ff5a6e', decor: 'turkey' } };
 let TH = THEMES.classic, RHYTHM_THEME = TH.tiles;
 
 // ---------- 3D ----------
@@ -1397,6 +1410,20 @@ function initWorld() {
   MAT.asteroid = new THREE.MeshStandardMaterial({ color: 0x5a4a7a, roughness: 0.9, flatShading: true });
   MAT.marble = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.3 });
   MAT.goldCap = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xa06000, roughness: 0.2, metalness: 0.8, flatShading: true });
+  GEO.dome = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  GEO.minaret = new THREE.CylinderGeometry(0.22, 0.26, 1, 10); GEO.minaret.translate(0, 0.5, 0);
+  GEO.cone = new THREE.ConeGeometry(1, 1, 10); GEO.cone.translate(0, 0.5, 0);
+  GEO.lamp = new THREE.SphereGeometry(1, 10, 8);
+  GEO.flag = new THREE.PlaneGeometry(1.5, 1); GEO.flag.translate(0.75, 0, 0);
+  MAT.stone = new THREE.MeshStandardMaterial({ color: 0xe6d8c2, roughness: 0.8 });
+  MAT.dome = new THREE.MeshStandardMaterial({ color: 0x7f93ab, roughness: 0.4, metalness: 0.4 });
+  MAT.lamps = [0xff3b4e, 0x40e0d0, 0xffb000, 0x3a6cff, 0x5ad35a].map(c => new THREE.MeshBasicMaterial({ color: c }));
+  MAT.flag = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: canvasTex(192, 128, (g, w, h) => {
+    g.fillStyle = '#e30a17'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(70, 64, 32, 0, 6.3); g.fill();
+    g.fillStyle = '#e30a17'; g.beginPath(); g.arc(78, 64, 26, 0, 6.3); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 6 : 15, a = k * Math.PI / 5; g.lineTo(112 + r * Math.cos(a), 64 + r * Math.sin(a)); } g.fill();
+  }) });
   MAT.cloud = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd6a5, emissiveIntensity: 0.35, roughness: 1 });
   ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   ground.rotation.x = -Math.PI / 2; ground.visible = false; scene.add(ground);
@@ -1885,6 +1912,28 @@ function addDecor(grp, i, zc) {
       put(GEO.tower, MAT.tower, side * (6 + r1 * 4), -3, 2 + r2 * 2, 6 + r3 * 14, 2 + r1 * 2, 0);
     } else if (TH.decor === 'space') {
       if (r3 > 0.35) { const m = put(GEO.rock, MAT.asteroid, side * (5 + r1 * 9), -2 + r2 * 7, 0.4 + r3 * 1.4, 0.4 + r3 * 1.2, 0.4 + r3 * 1.3, r2 * 6); m.rotation.x = r1 * 6; }
+    } else if (TH.decor === 'turkey') {
+      if (i % 4 === 0) {   // a lantern on a pole every 8 m
+        put(GEO.pillar, MAT.post, side * 3.3, -0.6, 0.25, 3.2, 0.25, 0);
+        put(GEO.lamp, MAT.lamps[(i / 4 + (side > 0 ? 2 : 0)) % 5], side * 3.3, 2.75, 0.22, 0.3, 0.22, 0);
+      }
+      if (i % 24 === 12 && side < 0 === (i % 48 === 12)) {   // the flag on a tall pole
+        put(GEO.pillar, MAT.post, side * 4.2, -0.6, 0.18, 6, 0.18, 0);
+        const f = put(GEO.flag, MAT.flag, side * 4.2, 4.6, 1.2, 1.2, 1, side < 0 ? Math.PI : 0); f.rotation.z = 0.04 * Math.sin(i);
+      }
+      if (i % 20 === 0 && (side < 0) === (i % 40 === 0)) {   // a mosque: hall, big dome, small domes, minarets
+        const x = side * (8 + r1 * 2.5), s = 0.7 + r2 * 0.4;
+        put(GEO.tower, MAT.stone, x, -1, 7 * s, 4.5 * s, 7 * s, 0);
+        put(GEO.dome, MAT.dome, x, -1 + 4.5 * s, 3.2 * s, 2.6 * s, 3.2 * s, 0);
+        put(GEO.cone, MAT.dome, x, -1 + 7.1 * s, 0.12, 0.8, 0.12, 0);
+        for (const dx of [-2.6, 2.6]) put(GEO.dome, MAT.dome, x + dx * s, -1 + 4.5 * s, 1.1 * s, 0.9 * s, 1.1 * s, 0);
+        for (const [mx, mz] of r3 > 0.4 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[-1, -1], [1, -1]]) {
+          const X = x + mx * 4.6 * s, h = 10 * s;
+          const m1 = put(GEO.minaret, MAT.stone, X, -1, 1, h, 1, 0); m1.position.z -= mz * 4.6 * s;
+          const m2 = put(GEO.tower, MAT.stone, X, -1 + h * 0.72, 0.7, 0.18, 0.7, 0); m2.position.z -= mz * 4.6 * s;   // the balcony
+          const m3 = put(GEO.cone, MAT.dome, X, -1 + h, 0.3, 1.8 * s, 0.3, 0); m3.position.z -= mz * 4.6 * s;
+        }
+      }
     } else if (TH.decor === 'golden') {
       if (i % 12) continue;   // a pillar every 24 m, so the Earth shows between them
       put(GEO.pillar, MAT.marble, side * 3.4, -0.6, 1, 4.2, 1, 0);
@@ -1913,7 +1962,7 @@ function applyTheme(id) {
   MAT.icicle.color.set(gold ? 0xffd166 : 0xbfefff); MAT.icicle.emissive.set(gold ? 0x8a5a00 : 0x2a7aa0); MAT.icicle.metalness = gold ? 0.8 : 0.3;
   MAT.jet.color.set(gold ? 0xffd166 : 0xff5a00); MAT.jetCore.color.set(gold ? 0xffffff : 0xffe08a);
   // a far-away floor under the floating track, and falling snow (golden sparkles in the Kingdom)
-  const gcol = { ice: 0x9fcff0, lava: 0xff4800, golden: 0xf0b0a0, neon: 0x0a0418 }[id];
+  const gcol = { ice: 0x9fcff0, lava: 0xff4800, golden: 0xf0b0a0, neon: 0x0a0418, turkey: 0x2a4a7a }[id];
   ground.userData.on = gcol != null; if (gcol != null) ground.material.color.set(gcol);
   ground.material.map = id === 'lava' ? (MAT.lavaTex || (MAT.lavaTex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#ff4800'; g.fillRect(0, 0, w, h);
@@ -1923,18 +1972,39 @@ function applyTheme(id) {
   ground.material.needsUpdate = true;
   snow.visible = id === 'ice' || id === 'golden'; snow.material.color.set(gold ? 0xffd166 : 0xffffff); snow.material.size = gold ? 0.07 : 0.09;
   if (skyArt) { starGroup.remove(skyArt); skyArt = null; }
-  if (id === 'space' || id === 'golden') {
+  if (id === 'space' || id === 'golden' || id === 'turkey') {
     skyArt = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, depthWrite: false, transparent: true, map: canvasTex(256, 256, (g, w) => {
       if (id === 'space') {
         const gr = g.createRadialGradient(w * 0.42, w * 0.4, 4, w / 2, w / 2, w * 0.3); gr.addColorStop(0, '#ffd6a5'); gr.addColorStop(0.6, '#ff7b54'); gr.addColorStop(1, '#5a1a40');
         g.fillStyle = gr; g.beginPath(); g.arc(w / 2, w / 2, w * 0.3, 0, 6.3); g.fill();
         g.strokeStyle = 'rgba(255,214,165,.7)'; g.lineWidth = 7; g.beginPath(); g.ellipse(w / 2, w / 2, w * 0.47, w * 0.1, -0.3, 0, 6.3); g.stroke();
+      } else if (id === 'turkey') {   // the crescent and star
+        g.shadowColor = '#fff6e0'; g.shadowBlur = 18; g.fillStyle = '#fff6e0';
+        g.beginPath(); g.arc(w * 0.4, w / 2, w * 0.3, 0, 6.3); g.arc(w * 0.48, w / 2, w * 0.245, 0, 6.3, true); g.fill('evenodd');
+        g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? w * 0.04 : w * 0.1, a = k * Math.PI / 5; g.lineTo(w * 0.8 + r * Math.cos(a), w / 2 + r * Math.sin(a)); } g.fill();
       } else {
         const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, '#fff8e0'); gr.addColorStop(0.3, '#ffd166'); gr.addColorStop(0.55, 'rgba(255,160,60,.5)'); gr.addColorStop(1, 'rgba(255,120,60,0)');
         g.fillStyle = gr; g.fillRect(0, 0, w, w);
       }
     }) }));
-    skyArt.scale.set(id === 'space' ? 120 : 150, id === 'space' ? 120 : 150, 1); skyArt.position.set(id === 'space' ? 70 : 0, id === 'space' ? 60 : 25, -230);
+    skyArt.scale.set(id === 'space' ? 120 : id === 'turkey' ? 70 : 150, id === 'space' ? 120 : id === 'turkey' ? 70 : 150, 1);
+    skyArt.position.set(id === 'space' ? 70 : id === 'turkey' ? -45 : 0, id === 'space' ? 60 : id === 'turkey' ? 62 : 25, -230);
+    if (id === 'turkey') {   // Istanbul's skyline of domes and minarets on the horizon
+      const art = skyArt; skyArt = new THREE.Group(); skyArt.add(art);
+      const line = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, depthWrite: false, transparent: true, map: canvasTex(1024, 160, (g, w, h) => {
+        g.fillStyle = '#3a1d4a'; const B = h - 4;
+        const mosque = (x, s) => {
+          g.fillRect(x - 46 * s, B - 34 * s, 92 * s, 34 * s);
+          g.beginPath(); g.ellipse(x, B - 34 * s, 30 * s, 28 * s, 0, Math.PI, 0); g.fill();
+          for (const d of [-36, 36]) { g.beginPath(); g.ellipse(x + d * s, B - 34 * s, 13 * s, 12 * s, 0, Math.PI, 0); g.fill(); }
+          for (const d of [-58, 58]) { g.fillRect(x + d * s - 3 * s, B - 100 * s, 6 * s, 100 * s); g.beginPath(); g.moveTo(x + d * s - 4 * s, B - 100 * s); g.lineTo(x + d * s, B - 122 * s); g.lineTo(x + d * s + 4 * s, B - 100 * s); g.fill(); }
+        };
+        g.fillRect(0, B - 14, w, 14);
+        for (const [x, s] of [[90, 0.7], [260, 1.1], [470, 0.8], [640, 1.2], [860, 0.75], [990, 0.6]]) mosque(x, s);
+        g.fillRect(372, B - 92, 22, 92); g.beginPath(); g.moveTo(366, B - 92); g.lineTo(383, B - 128); g.lineTo(400, B - 92); g.fill();   // a tower
+      }) }));
+      line.scale.set(420, 66, 1); line.position.set(0, 18, -236); skyArt.add(line);
+    }
     starGroup.add(skyArt);
   }
   sunSprite.visible = id !== 'golden';
@@ -2446,7 +2516,7 @@ function worldComplete() {
   S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
   const sc = score(); if (sc > S.best) { S.best = sc; save('rb_best', sc); }
   S.phase = 'done'; $('msg').classList.remove('show');
-  const next = WORLD_ORDER[WORLD_ORDER.indexOf(S.wid) + 1];
+  const next = WORLD_ORDER.includes(S.wid) && WORLD_ORDER[WORLD_ORDER.indexOf(S.wid) + 1];
   $('wdIcon').textContent = w.icon; $('wdTitle').textContent = `${w.n} complete!`;
   $('wdInfo').innerHTML = `Score ${sc}` + (first ? `<br>Reward <b>+${w.reward} 💎</b>` : '') +
     (next && next !== 'golden' && first ? `<br>🔓 ${WORLDS[next].n} can now be bought` : next === 'golden' && first ? '<br>👑 Only the Royal Crown opens the last world…' : '') + `<br>You have ${S.bank} 💎`;
@@ -2580,7 +2650,8 @@ function warmUp() {
   add(new THREE.Mesh(GEO.tile, tileMat(RHYTHM_THEME))); add(new THREE.LineSegments(GEO.tileEdges, glowLine(RHYTHM_THEME.rail))); add(new THREE.LineSegments(GEO.tileEdges, glowLine(0xff5fa2))); add(new THREE.Mesh(GEO.tile, MAT.tileHit));
   add(new THREE.Mesh(GEO.arch, MAT.archA)); add(new THREE.Mesh(GEO.arch, MAT.archB)); add(new THREE.Mesh(GEO.portal, MAT.portal)); add(new THREE.Mesh(GEO.trail, trailPool[0].m.material)); add(new THREE.Mesh(GEO.portalDisc, MAT.portalDisc));
   for (const [g, m] of [[GEO.icicle, MAT.icicle], [GEO.nozzle, MAT.nozzle], [GEO.jet, MAT.jet], [GEO.jetCore, MAT.jetCore], [GEO.spire, MAT.iceSpire], [GEO.rock, MAT.rock],
-    [GEO.pool, MAT.pool], [GEO.tower, MAT.tower], [GEO.rock, MAT.asteroid], [GEO.pillar, MAT.marble], [GEO.cap, MAT.goldCap], [GEO.cloud, MAT.cloud]]) add(new THREE.Mesh(g, m));
+    [GEO.pool, MAT.pool], [GEO.tower, MAT.tower], [GEO.rock, MAT.asteroid], [GEO.pillar, MAT.marble], [GEO.cap, MAT.goldCap], [GEO.cloud, MAT.cloud],
+    [GEO.dome, MAT.dome], [GEO.tower, MAT.stone], [GEO.minaret, MAT.stone], [GEO.cone, MAT.dome], [GEO.lamp, MAT.lamps[0]], [GEO.flag, MAT.flag], [GEO.pillar, MAT.post]]) add(new THREE.Mesh(g, m));
   for (const c of [0x4cc9f0, 0xffffff, 0xf72585, 0xffd60a, 0x80ffdb, 0xb5179e]) add(new THREE.Mesh(GEO.part, MAT.partFor(c)));
   grp.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(grp);
