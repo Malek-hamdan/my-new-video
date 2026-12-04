@@ -439,16 +439,16 @@ function runMusicStop(fade) {
   if (fade) { RM.gain.gain.setTargetAtTime(0, now, 0.4); src.stop(now + 2); } else src.stop();
 }
 const RMpos = () => RM.src && AC ? RM.pos0 + Math.max(0, AC.currentTime - RM.t0) : null;   // where the run's song is now
-function runMusicStart() {
+function runMusicStart(at) {
   if (S.world === 'drop' && RM.src) return;   // one song carried through the leap keeps going
   runMusicStop();
   const w = curW(), a = ac(), song = w && w.runSong && window.SONGS && SONGS[w.runSong];
-  if (!a || !song || !song.buf || window.__dtClock || S.world !== 'run' || S.phase !== 'play') return;
+  if (!a || !song || !song.buf || window.__dtClock || S.phase !== 'play' || !(S.world === 'run' || (at != null && S.world === 'drop'))) return;
   if (!RM.gain) { RM.gain = a.createGain(); RM.gain.connect(a.destination); }
   RM.gain.gain.cancelScheduledValues(a.currentTime); RM.gain.gain.setValueAtTime(0, a.currentTime); RM.gain.gain.linearRampToValueAtTime(muted ? 0 : 0.75, a.currentTime + 1.5);
   const p = clamp(ball.z / (w.levels * w.len), 0, 1);
   const src = a.createBufferSource(); src.buffer = song.buf; src.connect(RM.gain);
-  RM.t0 = a.currentTime + 0.05; RM.pos0 = Math.min(song.buf.duration - 1, p * w.runSpan);
+  RM.t0 = a.currentTime + 0.05; RM.pos0 = Math.min(song.buf.duration - 1, at != null ? at : p * w.runSpan);   // at: where a pause left it
   src.start(RM.t0, RM.pos0); RM.src = src;
 }
 const buzz = p => { if (vibeOff) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -988,9 +988,9 @@ for (const b of $('setQuality').children) b.onclick = () => { quality = b.datase
 function pause() {
   if (S.phase !== 'play') return;
   S.phase = 'paused'; touch = null;
-  const held = S.world === 'rhythm' || (S.world === 'drop' && RM.src);
-  if (!held) runMusicStop();
-  if (AC && held) AC.suspend();   // the song is the clock there, so stop it too
+  // every song stops outright (not just the sound engine), and picks up from the same moment on resume
+  S.resumeM = M.on ? musicPos(0) : null; musicStop();
+  S.resumeRM = RMpos(); runMusicStop();
   $('paused').classList.remove('hidden');
 }
 function resume() {
@@ -998,7 +998,9 @@ function resume() {
   $('paused').classList.add('hidden');
   S.phase = 'play'; ac();
   if (AC && AC.state === 'suspended') AC.resume();
-  runMusicStart();
+  if (S.resumeM != null) musicStart(S.resumeM);
+  runMusicStart(S.resumeRM != null ? S.resumeRM : undefined);
+  S.resumeM = S.resumeRM = null;
 }
 $('pause').onclick = pause;
 $('resume').onclick = resume;
@@ -1006,7 +1008,7 @@ $('pauseMenu').onclick = () => { $('paused').classList.add('hidden'); goMenu(); 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();   // a call or the home button never costs a run
   // in the Rhythm World the song is the clock, so it stays stopped until the player resumes
-  if (AC) document.hidden ? AC.suspend() : (S.world === 'rhythm' && S.phase === 'paused' ? 0 : AC.resume());
+  if (AC) document.hidden ? AC.suspend() : AC.resume();   // nothing plays while paused: pause stopped the songs
 });
 // Android back button (called by the app): pause, then back to the menu, then leave the game
 window.onBack = () => {
