@@ -21,6 +21,11 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .btn.turk{background:linear-gradient(180deg,#ff3b4e,#c8102e);box-shadow:0 6px 0 #7a0a18;font-size:20px;padding:10px 28px}
 .btn.time{background:linear-gradient(180deg,#5ee7ff,#1b8fd6);box-shadow:0 6px 0 #0c4f80;font-size:20px;padding:10px 28px}
 #bolt{position:fixed;inset:0;background:#e8f0ff;opacity:0;pointer-events:none;z-index:3}
+#speedFx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 55%,transparent 52%,rgba(0,0,0,.55) 100%);opacity:.35}
+#edgeBlur{position:fixed;inset:0;pointer-events:none;z-index:2;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 55%,transparent 45%,#000 85%);mask-image:radial-gradient(ellipse at 50% 55%,transparent 45%,#000 85%);opacity:0;display:none}
+#windSign{position:fixed;top:30%;font-size:54px;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
 .petPrev{width:100%;height:64px;border-radius:12px;margin:4px 0 2px;background:radial-gradient(circle at 50% 60%,#3a2a8a,#0b0820);font-size:40px;line-height:64px}
 .secTitle{grid-column:1/-1;text-align:left;font-weight:900;font-size:16px;margin:10px 2px 0}
 .secTitle small{display:block;font-weight:600;font-size:12px;opacity:.75}
@@ -131,6 +136,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 <div id="msg"></div>
 <div id="flash"></div>
 <div id="bolt"></div>
+<canvas id="speedFx"></canvas><div id="vig"></div><div id="edgeBlur"></div><div id="windSign"></div>
 <div id="heat"></div>
 
 <div id="loading" class="overlay">
@@ -499,7 +505,7 @@ const CAM_BACK = 5.4, CAM_H = 3.1;
 function reset() {
   if (rows) for (const r of rows) dropRow(r);
   for (const g of pulled || []) scene.remove(g.mesh);
-  ball = { x: 0, tx: 0, vx: 0, y: 0, z: S.startZ, vy: 0, speed: 9, rot: 0, air: false, fall: false, dead: false, shield: 0, magnet: 0, hole: null, cleared: false, def: 0, defV: 0, bounced: false, slow: 0, slowF: 1, double: 0, five: 0 };
+  ball = { x: 0, tx: 0, vx: 0, y: 0, z: S.startZ, vy: 0, speed: 9, rot: 0, air: false, fall: false, dead: false, shield: 0, magnet: 0, hole: null, cleared: false, def: 0, defV: 0, bounced: false, slow: 0, slowF: 1, double: 0, five: 0, kick: 0 };
   for (const c of cars) if (c.mesh) scene.remove(c.mesh);
   cars = []; if (typeof planeStop === 'function') planeStop(); S.planeDone = false;
   rows = []; gen = { safe: 2, gap: 2, lastPower: 0, queue: [], tunnelLeft: 0 };
@@ -507,7 +513,8 @@ function reset() {
   for (const p of parts || []) p.mesh.visible = false;
   parts = [];
   S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = [];
-  S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.wx = null; S.snowK = 0; S.fogK = 0; S.boltT = 3; S.bolt = 0;
+  S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.wx = null; S.snowK = 0; S.fogK = 0;
+  S.windT = rand(25, 50); S.wind = 0; S.windOn = 0; S.windWarn = 0; S.windDir = 1; S.windPow = 0; S.wet = 0; S.slopeV = 0; S.tickT = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
   const w = curW();
   S.turbo = !w && S.startZ >= TURBO_AT ? 1 : 0;
@@ -1001,7 +1008,7 @@ function step(dt) {
     if ((S.hudT = (S.hudT || 0) - dt) < 0) { S.hudT = 0.2; hud(); }
     if (S.timeLeft <= 0) { S.timeLeft = 0; S.timeUp = true; sfx.level(); buzz([80, 60, 160]); say("Time's up! ⏱️", '#5ee7ff'); end(false); }
   }
-  if (S.phase === 'play' && S.world !== 'rhythm') skyStep(dt);
+  if (S.phase === 'play' && S.world !== 'rhythm') { skyStep(dt); windStep(dt); }
   if (S.msgT > 0) { S.msgT -= dt; if (S.msgT <= 0) $('msg').classList.remove('show'); }
   if (S.phase === 'ending') { S.endT -= dt; if (S.endT <= 0) showOver(S.endFell); }
   if (S.phase === 'menu' || S.phase === 'loading') { ball.z += 6 * dt; ball.rot += 6 * dt / R; ball.x = Math.sin(time * 0.8) * 1.2; }
@@ -1011,6 +1018,10 @@ function step(dt) {
     if (!b.dead && !b.fall) {
       b.slowF += ((b.slow > 0 ? 0.6 : 1) - b.slowF) * Math.min(1, dt * 4);
       b.speed = (curW() ? runSpeed(b.z) : speedAt(b.z) + HARD_SPEED * S.hard + TURBO_SPEED * S.turbo + rampUp(b.z)) * b.slowF;
+      if (S.wid !== 'golden') {   // gravity along the slope: faster down the dips, slower up the rises
+        const sl = (elev(b.z + 1) - elev(b.z - 1)) / 2;
+        S.slopeV += (-sl * 45 - S.slopeV) * Math.min(1, dt * 1.5); b.speed = Math.max(4, b.speed + S.slopeV);
+      }
       b.prevZ = b.z;
       b.z += b.speed * dt;
       b.rot += b.speed * dt / R;
@@ -1026,6 +1037,18 @@ function step(dt) {
         if (keys.ArrowRight) b.x += 6 * dt;
         b.x = clamp(b.x, -HALF + R, HALF - R); b.tx = b.x; b.vx = 0;
       }
+      // the wind and knocks off boxes push it sideways; it scrapes along the edge rather than going over
+      const push = S.wind + b.kick;
+      if (Math.abs(push) > 0.01) {
+        if (slides()) b.vx += push * dt * 3; else b.x += push * dt;
+        const lim = HALF - R;
+        if (Math.abs(b.x) > lim) {
+          const side = Math.sign(b.x); b.x = side * lim; if (!slides()) b.tx = b.x;
+          if (Math.abs(b.kick) > 1.2) { scrape(side * HALF, Math.abs(b.kick)); b.kick = -b.kick * 0.35; }
+        }
+      }
+      b.kick *= Math.exp(-dt * 5);
+      if (slides() && Math.abs(b.vx) > 3 && (S.tickT -= dt) < 0) { S.tickT = 0.3; buzz(6); }   // the tyre-less skid on snow and ice
     }
     if (b.fall) {
       // roll on towards the far wall of the hole while sinking
@@ -1073,6 +1096,15 @@ function step(dt) {
         if (b.z + R * 0.7 < j * ROW + 0.3 || b.z - R * 0.7 > j * ROW + ROW - 0.3) return false;
         const gap = Math.abs(b.x - clamp(b.x, x0, x1));
         if (gap >= R * 0.7) { if (gap < R * 0.7 + 0.3) nearMiss(m || j * 8 + k); return false; }
+        const pen = R * 0.7 - gap, beside = (b.prevZ != null ? b.prevZ : b.z) + R * 0.7 > j * ROW + 0.55;
+        if ((beside || pen < 0.16) && !b.air) {
+          const dir = b.x < (x0 + x1) / 2 ? -1 : 1, nx = dir < 0 ? x0 - R * 0.7 - 0.02 : x1 + R * 0.7 + 0.02;
+          if (Math.abs(nx) <= HALF - R) {
+            b.x = nx; b.tx = nx; b.vx = 0; b.kick = dir * (2.5 + b.speed * 0.05);
+            scrape(dir < 0 ? x0 : x1, 3 + b.speed * 0.05); S.shake = Math.max(S.shake, 0.12);
+            return false;
+          }
+        }
         if (b.shield > 0) {
           if (m) m.gone = true; else r.cells[k] = FLOOR;
           r.dirty = true; b.shield = 0; S.shake = 0.2;
@@ -1479,7 +1511,7 @@ function initWorld() {
   for (let i = 0; i < 160; i++) partPool.push(new THREE.Mesh(GEO.part, MAT.boxEdge));
   partPool.forEach(m => { m.visible = false; scene.add(m); });
   MAT.partFor = c => partMats[c] || (partMats[c] = new THREE.MeshBasicMaterial({ color: c }));
-  initTrail(); initSky(); applyPet();
+  initTrail(); initSky(); initFx(); applyPet();
   initCity();
   applySkin();
 }
@@ -1704,6 +1736,25 @@ function applySkin() {
 
 function dust(x, y, z, p) {
   burst(x, y + 0.05, z, [0xd0c2ff, 0xffffff, 0x9d8cff], Math.round(4 + 6 * p), 0.8 + 1.2 * p);
+  if (p > 0.3) smoke(x, y + 0.1, z, Math.round(2 + 4 * p), S.snowK > 0.4 ? 0xffffff : 0xcfc8e0, 0.5 + 0.6 * p, 1.2 + p);   // a puff of dust
+}
+// a knock against a box or the edge: sparks, a whiff of smoke, a scrape and a jolt
+function scrape(x, v) {
+  const b = ball, p = clamp(v / 6, 0.2, 1);
+  burst(x, 0.3, b.z, [0xffd060, 0xffffff, 0xff8a00], Math.round(5 + 8 * p), 2 + 2 * p);
+  smoke(x, 0.3, b.z, 2, 0x9a9aa8, 0.45, 0.8);
+  noise(0.18, 0.25 + 0.25 * p, 2600); tone(160, 0.12, 'square', 0.08, 90);
+  buzz([18, 15, Math.round(10 + 20 * p)]); cam.joltV -= 0.15 * p;
+}
+// soft puffs that grow and fade (dust, smoke, spray, wisps of wind)
+const SMOKE = [];
+function smoke(x, y, z, n, col, size, life, vx) {
+  for (let i = 0; i < n; i++) {
+    const m = SMOKE.find(q => !q.s.visible); if (!m) return;
+    Wp(x + rand(-0.2, 0.2), y + rand(0, 0.2), z + rand(-0.2, 0.2), m.s.position);
+    m.s.material.color.set(col); m.s.visible = true;
+    Object.assign(m, { vx: (vx || 0) + rand(-0.6, 0.6), vy: rand(0.3, 1), vz: rand(-0.5, 0.5) + ball.speed * 0.25, life: life * rand(0.7, 1), max: life, size: size * rand(0.8, 1.2) });
+  }
 }
 
 function burst(x, y, z, cols, n, sp) {
@@ -1812,6 +1863,16 @@ function skyStep(dt) {
   }
   S.bolt = Math.max(0, S.bolt - dt * 4);
 }
+// gusts of side wind on the main track: a warning sign first, then a push for a few seconds
+function windStep(dt) {
+  if (S.wid || S.world !== 'run') { S.wind *= Math.exp(-dt * 3); S.windOn = S.windWarn = 0; return; }
+  S.windT -= dt;
+  if (S.windWarn > 0) { if ((S.windWarn -= dt) <= 0) { S.windOn = rand(3, 5); buzz([10, 30, 10]); noise(1.6, 0.3, 500); } }
+  else if (S.windOn > 0) S.windOn -= dt;
+  else if (S.windT <= 0) { S.windT = rand(30, 55); S.windDir = Math.random() < 0.5 ? -1 : 1; S.windWarn = 1.3; S.windPow = rand(2.2, 3.2); say('Wind! 💨', '#d8f3ff'); }
+  const to = S.windOn > 0 ? S.windDir * S.windPow * (0.75 + 0.25 * Math.sin(time * 5)) : 0;
+  S.wind += (to - S.wind) * Math.min(1, dt * 3);
+}
 function rainNoise(on) {
   const a = ac(); if (!a) return;
   if (!rainSnd) {
@@ -1877,6 +1938,90 @@ function skyRender(dt) {
   hemi.intensity += S.bolt * 2.2 * sk;
   $('bolt').style.opacity = (S.bolt * S.bolt * 0.55 * sk).toFixed(3);
   rainNoise(S.phase === 'play' ? sk : 0);
+}
+
+// ---------- realism: a wet road, snow tracks and piles, smoke, speed lines, the wind sign ----------
+let fx = null;
+function initFx() {
+  fx = { pm: new THREE.PMREMGenerator(renderer), env: null, envT: -9, trail: [], piles: [], lastTrack: 0, sprayT: 0, spd: $('speedFx'), lastK: 0 };
+  fx.env = fx.pm.fromScene(new THREE.Scene()).texture; MAT.track.envMap = fx.env; MAT.track.envMapIntensity = 0;   // there from the start, so no shader rebuild when it rains
+  const soft = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+  for (let i = 0; i < 48; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; scene.add(sp); SMOKE.push({ s: sp }); }
+  // the ball's reflection on a wet road: a soft streak of its glow below it
+  const rg = new THREE.PlaneGeometry(1, 1); rg.rotateX(-Math.PI / 2);
+  fx.refl = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: soft, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); fx.refl.visible = false; scene.add(fx.refl);
+  // tracks pressed into the snow, and snow piled along the edges
+  const tg = new THREE.PlaneGeometry(0.42, 0.7); tg.rotateX(-Math.PI / 2);
+  const tm = new THREE.MeshBasicMaterial({ color: 0x55627a, map: soft, transparent: true, opacity: 0, depthWrite: false });
+  for (let i = 0; i < 80; i++) { const m = new THREE.Mesh(tg, tm); m.visible = false; scene.add(m); fx.trail.push(m); }
+  fx.tm = tm;
+  MAT.snowPile = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.95, emissive: 0x3a4660 });
+  for (let i = 0; i < 64; i++) { const m = new THREE.Mesh(GEO.dome, MAT.snowPile); m.visible = false; scene.add(m); fx.piles.push(m); }
+}
+function fxRender(dt) {
+  if (!fx) return;
+  const b = ball, run = S.world === 'run' && (S.phase === 'play' || S.phase === 'ending'), yaw = () => { const a = Wp(0, 0, b.z - 1), c = Wp(0, 0, b.z + 1); return Math.atan2(c.x - a.x, c.z - a.z); };
+  // smoke
+  for (const q of SMOKE) if (q.s.visible) {
+    q.life -= dt; if (q.life <= 0) { q.s.visible = false; continue; }
+    const u = 1 - q.life / q.max;
+    q.s.position.x += q.vx * dt; q.s.position.y += q.vy * dt; q.s.position.z += q.vz * dt;
+    q.s.scale.setScalar(q.size * (0.6 + 1.4 * u)); q.s.material.opacity = 0.55 * (1 - u) * Math.min(1, u * 6);
+  }
+  // a wet road during and after rain: glossy, mirroring the sky, the ball's glow streaked below it, spray behind it
+  const raining = stormy() && S.storm > 0 && S.world !== 'rhythm';
+  S.wet = clamp(S.wet + (raining ? dt * 0.25 : -dt * 0.04), 0, 1);
+  const wet = S.world === 'rhythm' ? 0 : S.wet;
+  MAT.track.roughness = 0.55 - 0.43 * wet; MAT.track.metalness = 0.15 + 0.35 * wet; MAT.track.envMapIntensity = 1.3 * wet;
+  if (wet > 0.02 && time - fx.envT > 5 && scene.background && scene.background.isTexture) {   // the sky it mirrors, refreshed now and then
+    fx.envT = time; const t = scene.background.clone(); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true;
+    const rt = fx.pm.fromEquirectangular(t); t.dispose(); if (fx.envRT) fx.envRT.dispose(); fx.envRT = rt; MAT.track.envMap = rt.texture;
+  }
+  fx.refl.visible = run && wet > 0.02 && !b.dead && !b.fall;
+  if (fx.refl.visible) {
+    Wp(b.x, 0.02, b.z - 1.1 - b.y * 0.3, fx.refl.position); fx.refl.rotation.y = yaw();
+    fx.refl.scale.set(0.9, 1, 2.6); fx.refl.material.color.copy(ballLight.color); fx.refl.material.opacity = 0.55 * wet * clamp(1 - b.y / 3, 0, 1);
+    if (!b.air && (fx.sprayT -= dt) < 0) { fx.sprayT = 0.06; burst(b.x, 0.05, b.z - 0.2, [0xd8ecff, 0xffffff], 1, 1.1 * wet); }
+  }
+  // snow: tracks behind the ball, piles along both edges
+  const sn = !S.wid && S.world !== 'rhythm' ? S.snowK : 0;
+  fx.tm.opacity = 0.85 * sn;
+  if (run && sn > 0.4 && !b.air && !b.fall && b.z - fx.lastTrack > 0.3) {
+    fx.lastTrack = b.z; const m = fx.trail.shift(); fx.trail.push(m);
+    Wp(b.x, 0.013, b.z, m.position); m.rotation.y = yaw(); m.visible = true;
+  }
+  if (sn < 0.02) for (const m of fx.trail) m.visible = false;
+  const i0 = Math.floor(b.z / ROW) - 3;
+  fx.piles.forEach((m, k) => {
+    const j = i0 + (k >> 1), side = k & 1 ? 1 : -1, r = rowAt(j);
+    m.visible = sn > 0.02 && S.world === 'run' && r.cells[side < 0 ? 0 : COLS - 1] !== HOLE && !r.past;
+    if (!m.visible) return;
+    const h = Math.sin(j * 12.9898 + k) * 43758.5453 % 1;
+    Wp(side * (HALF + 0.05), -0.02, j * ROW + 1, m.position); m.rotation.y = yaw();
+    m.scale.set(0.45 + 0.2 * Math.abs(h), (0.2 + 0.12 * Math.abs(h)) * sn, 1.1);
+  });
+  // speed: lines streaming past the edges of the screen, a darker, softly blurred edge
+  const k = run && !b.dead ? clamp((b.speed - 30) / 22, 0, 1) : 0;
+  $('vig').style.opacity = (0.3 + 0.45 * k).toFixed(2);
+  const eb = $('edgeBlur'), blur = k > 0.05 && quality !== 'low' && !lowQ;
+  eb.style.display = blur ? 'block' : 'none'; if (blur) eb.style.opacity = k.toFixed(2);
+  const cv2 = fx.spd, g = cv2.getContext('2d');
+  if (cv2.width !== (W >> 1)) { cv2.width = W >> 1; cv2.height = H >> 1; }
+  if (k > 0.02 || fx.lastK > 0.02) {
+    g.clearRect(0, 0, cv2.width, cv2.height);
+    const cx = cv2.width / 2, cy = cv2.height * 0.48, d = Math.hypot(cx, cy);
+    g.strokeStyle = `rgba(255,255,255,${(0.28 * k).toFixed(3)})`; g.lineWidth = 1.2;
+    g.beginPath();
+    for (let n = Math.round(46 * k); n > 0; n--) { const a = rand(0, 6.283), r0 = d * rand(0.45, 0.75), r1 = r0 + d * rand(0.15, 0.4) * (0.5 + k); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); }
+    g.stroke();
+  }
+  fx.lastK = k;
+  if (k > 0.3) S.shake = Math.max(S.shake, 0.03 * k);   // a fine rumble at top speed
+  // the wind: a sign on the side it blows toward, and wisps flying across
+  const ws = $('windSign'), on = (S.windWarn > 0 || S.windOn > 0) && run;
+  ws.style.opacity = on ? (S.windWarn > 0 ? (0.5 + 0.5 * Math.sin(time * 18)).toFixed(2) : '0.9') : '0';
+  if (on) { ws.textContent = S.windDir > 0 ? '💨➡️' : '⬅️💨'; ws.style.left = S.windDir > 0 ? 'auto' : '14px'; ws.style.right = S.windDir > 0 ? '14px' : 'auto'; }
+  if (run && Math.abs(S.wind) > 0.6 && Math.random() < 0.5) smoke(b.x - S.windDir * 6, rand(0.5, 3), b.z + rand(4, 16), 1, 0xffffff, 0.35, 0.9, S.windDir * 9);
 }
 
 // ---------- pets ----------
@@ -2276,7 +2421,7 @@ function render() {
   const fov = 62 + clamp((b.speed - 24) * 0.45, 0, 16);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   sun.intensity = 0.85 - 0.5 * S.dark;
-  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); }
+  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); fxRender(dt); }
   const earthOn = S.wid === 'golden' && window.EARTH && EARTH.ready();
   starGroup.visible = !earthOn;
   if (earthOn) {
@@ -2581,7 +2726,7 @@ function landTile(t, dx) {
     burst(t.x, 0.7, t.z, [0x80ffdb, 0xffffff, 0x4cc9f0], 10, 2);
   }
   ball.defV += 16; cam.joltV -= 0.25;
-  buzz(10);
+  buzz(t.gem ? 20 : perfect ? 14 : 8);   // a firmer tap on a perfect landing and on the strong beats
   burst(t.x, 0.05, t.z, [RHYTHM_THEME.rail, 0xffffff], 6, 1.2);
 }
 function hopUpdate(dt) {
