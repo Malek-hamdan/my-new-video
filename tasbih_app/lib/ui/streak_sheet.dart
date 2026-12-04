@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/store.dart';
 import 'theme.dart';
@@ -63,11 +64,51 @@ void showStreakSheet(BuildContext context, Store store) {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () async {
+                    final n = await _askStreak(c, store.streak);
+                    if (n == null) return;
+                    store.setStreak(n);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text('صار الستريك ${store.streak} يوم 🔥')));
+                  },
+                  icon: const Icon(Icons.edit_rounded, size: 18),
+                  label: const Text('عدّل رقم الستريك بإيدك'),
+                ),
               ],
             ),
           ),
         );
       },
+    ),
+  );
+}
+
+Future<int?> _askStreak(BuildContext context, int current) {
+  final ctl = TextEditingController(text: '$current');
+  return showDialog<int>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('قديش الستريك؟'),
+      content: TextField(
+        controller: ctl,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(suffixText: 'يوم'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+        TextButton(
+          onPressed: () {
+            final n = int.tryParse(ctl.text);
+            Navigator.pop(c, n != null && n >= 0 && n <= 3650 ? n : null);
+          },
+          child: const Text('تمام'),
+        ),
+      ],
     ),
   );
 }

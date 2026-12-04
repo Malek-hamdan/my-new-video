@@ -133,7 +133,29 @@ void main() {
       expect(s.streak, 4);
     });
 
-    test('custom tasbih and count change', () async {
+    test('streak can be set by hand and keeps going', () async {
+      var now = DateTime(2026, 11, 20, 10);
+      final s = await freshStore(now);
+      s.now = () => now;
+      s.setStreak(35);
+      expect(s.streak, 35);
+      for (var i = 0; i < 33; i++) {
+        s.addBead('tahlil');
+      }
+      expect(s.streak, 36);
+      now = DateTime(2026, 11, 22, 10); // missed the 21st: paused, not lost
+      expect(s.streak, 36);
+      expect(s.streakPaused, isTrue);
+      await Future<void>.delayed(Duration.zero);
+      final reopened = Store(await SharedPreferences.getInstance())..now = () => now;
+      expect(reopened.streak, 36);
+      s.setStreak(4);
+      expect(s.streak, 4);
+      s.setStreak(0);
+      expect(s.streak, 0);
+    });
+
+        test('custom tasbih and count change', () async {
       final s = await freshStore(DateTime(2026, 10, 17));
       s.addCustom('يا الله', 33);
       final c = s.tasbihat.last;

@@ -27,6 +27,8 @@ class Store extends ChangeNotifier {
   final Map<String, int> _roundsDone = {};
   final List<Tasbih> _custom = [];
   final Set<String> _bridgedDays = {};
+  final Set<String> _creditedDays = {};
+  String? _streakFloor;
   String _lastId = zahraId;
 
   /// Clock, replaceable in tests.
@@ -49,6 +51,8 @@ class Store extends ChangeNotifier {
     }
     _lastId = _prefs.getString('last') ?? zahraId;
     _bridgedDays.addAll(_prefs.getStringList('bridged') ?? const []);
+    _creditedDays.addAll(_prefs.getStringList('credited') ?? const []);
+    _streakFloor = _prefs.getString('streak_floor');
   }
 
   Future<void> _save() async {
@@ -67,6 +71,12 @@ class Store extends ChangeNotifier {
     await _prefs.setString('custom', jsonEncode(_custom.map((t) => t.toJson()).toList()));
     await _prefs.setString('last', _lastId);
     await _prefs.setStringList('bridged', _bridgedDays.toList()..sort());
+    await _prefs.setStringList('credited', _creditedDays.toList()..sort());
+    if (_streakFloor == null) {
+      await _prefs.remove('streak_floor');
+    } else {
+      await _prefs.setString('streak_floor', _streakFloor!);
+    }
   }
 
   List<Tasbih> get tasbihat => [
@@ -150,7 +160,18 @@ class Store extends ChangeNotifier {
 
   static DateTime _day(DateTime d, [int offset = 0]) => DateTime(d.year, d.month, d.day + offset);
 
-  bool _qualifies(DateTime d) => countOn(d) >= streakThreshold;
+  /// A day counts with enough beads, or when it was credited by [setStreak].
+  bool _qualifies(DateTime d) => countOn(d) >= streakThreshold || _creditedDays.contains(dayKey(d));
+
+  /// Oldest day the streak may reach back to: the start set by [setStreak],
+  /// else the oldest day with any history.
+  String? get _earliest {
+    if (_streakFloor != null) return _streakFloor;
+    final keys = [..._days.keys, ..._creditedDays, ..._bridgedDays];
+    if (keys.isEmpty) return null;
+    keys.sort();
+    return keys.first;
+  }
 
   /// A day that keeps the streak going without adding to it (see [restoreStreak]).
   bool _bridged(DateTime d) => _bridgedDays.contains(dayKey(d));
@@ -159,7 +180,7 @@ class Store extends ChangeNotifier {
   /// day pass (the streak pauses) but stopping at two missed days in a row.
   /// Returns the number of counting days and the earliest one.
   (int, DateTime?) _run(DateTime from) {
-    final earliest = _days.keys.isEmpty ? null : (_days.keys.toList()..sort()).first;
+    final earliest = _earliest;
     var d = _day(from);
     var n = 0;
     var misses = 0;
@@ -204,7 +225,7 @@ class Store extends ChangeNotifier {
     // The gap ends the day before the current run, or yesterday when there is none.
     final gapEnd = n > 0 ? _day(start!, -1) : _day(_streakFrom, _qualifies(_streakFrom) ? -1 : 0);
     var d = gapEnd;
-    final earliest = _days.keys.isEmpty ? null : (_days.keys.toList()..sort()).first;
+    final earliest = _earliest;
     while (earliest != null && dayKey(d).compareTo(earliest) >= 0 && !_qualifies(d) && !_bridged(d)) {
       d = _day(d, -1);
     }
@@ -227,6 +248,24 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets the streak to exactly [n] days by hand: the [n] days ending today
+  /// (or yesterday, while today is still pending) all count.
+  void setStreak(int n) {
+    final today = _day(now());
+    final anchor = _qualifies(today) || _bridged(today) ? today : _day(today, -1);
+    if (n <= 0) {
+      _streakFloor = dayKey(_day(anchor, 1));
+    } else {
+      for (var i = 0; i < n; i++) {
+        final d = _day(anchor, -i);
+        if (!_qualifies(d)) _creditedDays.add(dayKey(d));
+      }
+      _streakFloor = dayKey(_day(anchor, -(n - 1)));
+    }
+    _save();
+    notifyListeners();
+  }
+
   /// Last 7 days, oldest first: whether each counted toward the streak.
   List<bool> get week {
     final t = _day(now());
@@ -241,7 +280,11 @@ class Store extends ChangeNotifier {
 
   /// Most recent day that kept the streak going (counted or bridged), or null.
   String? get lastQualifiedDay {
-    final keys = [..._days.entries.where((e) => e.value >= streakThreshold).map((e) => e.key), ..._bridgedDays]..sort();
+    final keys = [
+      ..._days.entries.where((e) => e.value >= streakThreshold).map((e) => e.key),
+      ..._bridgedDays,
+      ..._creditedDays,
+    ]..sort();
     return keys.isEmpty ? null : keys.last;
   }
 }
