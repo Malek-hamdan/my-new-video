@@ -123,6 +123,40 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .rar{align-self:flex-start;font-size:10px;font-weight:900;letter-spacing:1.5px;padding:2px 7px;border-radius:7px;color:#1a1030}
 .skull{font-size:11px;letter-spacing:1px}.skull i{opacity:.25;font-style:normal}
 #wdone .big{font-size:72px}
+.btn.story{background:linear-gradient(180deg,#ffd166,#f4a300);box-shadow:0 6px 0 #9a6400;color:#3a2200;font-size:21px;padding:11px 18px}
+.btn.maker{background:linear-gradient(180deg,#b388ff,#7b2ff7);box-shadow:0 6px 0 #4a1a9a;font-size:21px;padding:11px 18px}
+#menu{gap:12px}
+.stTop{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:460px;gap:10px}
+.stTop h1{font-size:30px}.stTop .btn.small{padding:6px 16px}
+#stStars{font-weight:900;font-size:16px;white-space:nowrap}
+#stList,#edGrid{flex:1;width:100%;max-width:460px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.chap{text-align:left;margin:0 4px 18px;padding:12px;border-radius:18px;background:linear-gradient(180deg,#ffffff14,#ffffff06);border:1.5px solid var(--c)}
+.chap h3{margin:0;font-size:20px;color:var(--c)}.chap p{margin:4px 0 10px;font-size:13px;opacity:.85;line-height:1.4}
+.chap.lock{opacity:.45}
+.nodes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.node{border:0;border-radius:50%;aspect-ratio:1;font:900 18px system-ui;color:#fff;background:radial-gradient(circle at 35% 30%,var(--c),#0006);box-shadow:0 4px 0 #0008;position:relative}
+.node.boss{font-size:22px;border-radius:14px}
+.node:disabled{filter:grayscale(1);opacity:.45}
+.node small{position:absolute;left:0;right:0;bottom:-15px;font-size:9px;letter-spacing:-1px}
+.nodes{padding-bottom:14px}
+.sdStars{font-size:46px;letter-spacing:6px}.sdStars i{font-style:normal;opacity:.22;filter:grayscale(1)}
+#stDone .big{font-size:64px}
+.edTools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;max-width:460px}
+.edTools button,.edSlots button{border:0;border-radius:12px;padding:8px 10px;font:800 14px system-ui;color:#fff;background:#ffffff22}
+.edTools button.on,.edSlots button.on{background:linear-gradient(180deg,#b388ff,#7b2ff7)}
+.edTools button.go{background:linear-gradient(180deg,#7ae582,#25a244);font-size:18px;padding:9px 26px}
+.edTools.sp{align-items:center}#edLen{font-size:13px;opacity:.8}
+.edSlots{display:flex;gap:4px}
+#edGrid{display:flex;flex-direction:column-reverse;gap:2px;padding:4px 0}
+.erow{display:grid;grid-template-columns:34px repeat(5,1fr);gap:2px}
+.erow b{font-size:9px;opacity:.6;align-self:center;text-align:right;padding-right:4px}
+.ec{height:30px;border-radius:5px;background:#3d2aa8;font-size:16px;line-height:30px}
+.ec:nth-child(odd){background:#2b1c82}
+.ec.B{background:#d61a8a}.ec.H{background:#05030f}.ec.P{background:#ffd60a}.ec.G::after{content:'💎'}
+.erow.start .ec{opacity:.35}
+#bossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 88px);width:min(70vw,320px);text-align:center;color:#fff;pointer-events:none;z-index:4;font:900 14px system-ui;text-shadow:0 2px 6px #000}
+#bossBar i{display:block;height:10px;margin-top:4px;border-radius:6px;background:#0008;overflow:hidden;border:1.5px solid #fff6}
+#bossBar u{display:block;height:100%;background:linear-gradient(90deg,#ff2e63,#ff9e00);transition:width .25s}
 </style>
 </head>
 <body>
@@ -132,7 +166,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <div class="grp"><span id="best">🏆 0</span><button id="pause">⏸</button><button id="mute">🔊</button></div>
 </div>
 <div id="lvbar" class="hidden"><i></i></div>
-<div id="powers" class="hidden"><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
+<div id="powers" class="hidden"><span id="xform"></span><span id="ghostGap"></span><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
 <div id="msg"></div>
 <div id="flash"></div>
 <div id="bolt"></div>
@@ -152,6 +186,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <button class="btn" id="play">Play</button>
   <button class="btn small hidden" id="playFresh">Start from Level 1</button>
   <div class="menuRow"><button class="btn worlds" id="openWorlds">🌍 Worlds</button><button class="btn shop" id="openShop">🛒 Shop<i class="dot hidden" id="shopDot"></i></button></div>
+  <div class="menuRow"><button class="btn story" id="openStory">🗺️ Story</button><button class="btn maker" id="openMaker">✏️ Maker</button></div>
   <button class="btn mighty" id="playMighty">💀 Mighty Level</button>
   <p id="mightyNote"></p>
   <button class="btn time" id="playTime">⏱️ Time Attack</button>
@@ -185,6 +220,26 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <div id="gift" class="hidden"><div class="gbox"><div class="gicon" id="giftIcon">🎁</div><div class="gtitle" id="giftTitle"></div><div class="gtext" id="giftText"></div><button class="buy green" id="giftOk">Nice!</button></div></div>
   <button class="btn" id="shopClose" style="margin:0 0 calc(env(safe-area-inset-bottom) + 14px)">Done</button>
 </div>
+<div id="story" class="overlay hidden">
+  <div class="stTop"><button class="btn small" id="stBack">←</button><h1>Story</h1><span id="stStars">⭐ 0/90</span></div>
+  <div id="stList"></div>
+</div>
+<div id="stDone" class="overlay hidden">
+  <div class="big" id="sdIcon">🏁</div>
+  <h1 id="sdTitle">Stage Complete!</h1>
+  <div id="sdStars" class="sdStars"></div>
+  <p id="sdInfo"></p>
+  <button class="btn" id="sdNext">Next ▶</button>
+  <div class="menuRow"><button class="btn small" id="sdAgain">↻ Retry</button><button class="btn small" id="sdBack">🗺️ Map</button><button class="btn small" id="sdMenu">Menu</button></div>
+</div>
+<div id="editor" class="overlay hidden">
+  <div class="stTop"><button class="btn small" id="edBack">←</button><h1>Level Maker</h1><span class="edSlots"><button data-slot="0">1</button><button data-slot="1">2</button><button data-slot="2">3</button></span></div>
+  <div class="edTools"><button data-tool="B">⬛ Box</button><button data-tool="H">🕳️ Hole</button><button data-tool="P">🚀 Ramp</button><button data-tool="G">💎 Gem</button><button data-tool=".">🧽 Erase</button></div>
+  <div class="edTools sp"><button data-sp="0">🐢 Slow</button><button data-sp="1">▶ Normal</button><button data-sp="2">⚡ Fast</button><span id="edLen"></span></div>
+  <div id="edGrid"></div>
+  <div class="edTools"><button id="edMore">➕ Longer</button><button id="edClear">🗑️ Clear</button><button id="edPlay" class="go">▶ Play</button></div>
+</div>
+<div id="bossBar" class="hidden"><b id="bossName"></b><i><u id="bossHp"></u></i></div>
 <div id="wdone" class="overlay hidden">
   <div class="big" id="wdIcon">❄️</div>
   <h1 id="wdTitle">World Complete!</h1>
@@ -199,6 +254,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
     <div class="srow"><span>📳 Vibration</span><button class="sw" id="setVibe"></button></div>
     <div class="srow"><span>💎 Gem sound</span><button class="sw" id="setGemSnd"></button></div>
     <div class="srow"><span>🎵 Hop sounds</span><button class="sw" id="setHopSnd"></button></div>
+    <div class="srow"><span>👻 Ghost race</span><button class="sw" id="setGhost"></button></div>
     <div class="srow col"><span>✨ Graphics quality</span>
       <div class="seg" id="setQuality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="auto">Auto</button></div>
       <small id="qualityNote"></small>
@@ -260,7 +316,7 @@ const WORLDS = {
   turkey: { n: 'Istanbul', icon: '🇹🇷', levels: 1, len: 2200, mul: 1.3, cap: 46, hard: 0.3, hop: 8, reward: 500,
     runSong: 'turkey', runSpan: 60, oneSong: true, chips: ['🕌 Mosques and lanterns', '🎵 Sebebi Yar'] } };
 const WORLD_ORDER = ['ice', 'lava', 'neon', 'space', 'golden'];
-function curW() { return S.wid ? WORLDS[S.wid] : null; }
+function curW() { return S.story ? S.story.w : S.wid ? WORLDS[S.wid] : null; }
 // the real Earth behind the Golden Kingdom, loaded the first time the Kingdom is played
 let earthLoading = null;
 function loadEarth() {
@@ -406,7 +462,14 @@ let ball, rows, camX, parts, gen, cam, pulled, time = 0;
 
 function newRow() { return { cells: new Array(COLS).fill(FLOOR), gems: [], power: null, movers: [], tunnel: false, group: null, dirty: false }; }
 
+// story stages are laid out the same every time (a fixed random sequence per row); home-made tracks come from the editor
 function makeRow(i) {
+  if (!S.story && !S.custom) return makeRow0(i);
+  if (S.custom) return customRow(i);
+  const rnd = Math.random; Math.random = seeded(S.story.idx * 7919 + i * 104729 + 17);
+  try { const r = makeRow0(i); if (i * ROW < S.story.w.len) S.gemsAll += r.gems.length; return r; } finally { Math.random = rnd; }
+}
+function makeRow0(i) {
   const row = newRow();
   // the end of the track before a Rhythm World is laid down as soon as it comes into view, so it is seen
   // coming from far off: a clear run-up, the launch ramp across all lanes, then nothing
@@ -437,7 +500,7 @@ function makeRow(i) {
   }
   // space obstacles by time, not distance, so faster runs still leave time to react
   const v = runSpeed(z), h = S.hard, air = w && w.lowG ? 1.5 : 1;   // low gravity: longer jumps need longer landings
-  gen.gap = Math.max(3, Math.round(v * (0.8 - diff * 0.2 - 0.12 * h) / ROW) + ri(0, 1));
+  gen.gap = Math.max(3, Math.round(v * (0.8 - diff * 0.2 - 0.12 * h) / ROW) + ri(0, 1)) + (w && w.calm ? 4 : 0);
   const kind = Math.random();
   const others = () => [0, 1, 2, 3, 4].filter(c => c !== gen.safe).sort(() => Math.random() - 0.5);
   if (inCity(z)) {
@@ -489,7 +552,8 @@ function makeRow(i) {
 // gems are worth 5 with the ×5 power-up, 2 with the double one
 const gemValue = () => ball.five > 0 ? 5 : ball.double > 0 ? 2 : 1;
 function pickPower(z) {
-  const opts = [['magnet', 35], ['double', z > 200 ? 20 : 0], ['shield', z > 300 ? 30 : 0], ['slow', z > 500 ? 15 : 0], ['five', z > 800 ? 8 : 0]];
+  const opts = [['magnet', 35], ['double', z > 200 ? 20 : 0], ['shield', z > 300 ? 30 : 0], ['slow', z > 500 ? 15 : 0], ['five', z > 800 ? 8 : 0],
+    ['rocket', z > 400 ? 9 : 0], ['giant', z > 300 ? 9 : 0], ['cube', z > 250 ? 9 : 0]];   // the ball's transformations
   let r = Math.random() * opts.reduce((a, o) => a + o[1], 0);
   for (const [t, w] of opts) { if ((r -= w) < 0) return t; }
   return 'magnet';
@@ -505,7 +569,7 @@ const CAM_BACK = 5.4, CAM_H = 3.1;
 function reset() {
   if (rows) for (const r of rows) dropRow(r);
   for (const g of pulled || []) scene.remove(g.mesh);
-  ball = { x: 0, tx: 0, vx: 0, y: 0, z: S.startZ, vy: 0, speed: 9, rot: 0, air: false, fall: false, dead: false, shield: 0, magnet: 0, hole: null, cleared: false, def: 0, defV: 0, bounced: false, slow: 0, slowF: 1, double: 0, five: 0, kick: 0 };
+  ball = { x: 0, tx: 0, vx: 0, y: 0, z: S.startZ, vy: 0, speed: 9, rot: 0, air: false, fall: false, dead: false, shield: 0, magnet: 0, hole: null, cleared: false, def: 0, defV: 0, bounced: false, slow: 0, slowF: 1, double: 0, five: 0, kick: 0, rocket: 0, giant: 0, cube: 0 };
   for (const c of cars) if (c.mesh) scene.remove(c.mesh);
   cars = []; if (typeof planeStop === 'function') planeStop(); S.planeDone = false;
   rows = []; gen = { safe: 2, gap: 2, lastPower: 0, queue: [], tunnelLeft: 0 };
@@ -516,6 +580,8 @@ function reset() {
   S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.wx = null; S.snowK = 0; S.fogK = 0;
   S.windT = rand(25, 50); S.wind = 0; S.windOn = 0; S.windWarn = 0; S.windDir = 1; S.windPow = 0; S.wet = 0; S.slopeV = 0; S.tickT = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
+  if (typeof bossClear === 'function') bossClear();
+  S.gemsGot = 0; S.gemsAll = 0;
   const w = curW();
   S.turbo = !w && S.startZ >= TURBO_AT ? 1 : 0;
   S.hard = w ? w.hard : S.mighty ? 1 : clamp01Hard(S.startZ);
@@ -526,14 +592,16 @@ function reset() {
 function hud() {
   $('dist').textContent = Math.floor(ball.z) + ' m';
   const w = curW();
-  $('lvl').textContent = S.timed ? '⏱️ ' + Math.ceil(S.timeLeft) + ' s' : w ? `${w.icon} ${Math.min(S.level, w.levels)}/${w.levels}` : (S.mighty ? '💀 ' : '') + 'Lv ' + S.level;
+  $('lvl').textContent = S.timed ? '⏱️ ' + Math.ceil(S.timeLeft) + ' s' : S.story ? S.story.label : S.custom ? '✏️ ' + (S.custom.slot + 1) : w ? `${w.icon} ${Math.min(S.level, w.levels)}/${w.levels}` : (S.mighty ? '💀 ' : '') + 'Lv ' + S.level;
   $('lvl').style.color = S.timed && S.timeLeft < 10 ? '#ff5f7a' : '';
-  if (S.world !== 'rhythm') $('lvbar').firstChild.style.width = clamp((ball.z - S.levelZ) / (w ? w.len : LEVEL_LEN), 0, 1) * 100 + '%';
+  if (S.world !== 'rhythm') $('lvbar').firstChild.style.width = clamp((ball.z - S.levelZ) / (S.custom ? S.custom.rows * ROW : w ? w.len : LEVEL_LEN), 0, 1) * 100 + '%';
   $('shield').textContent = ball.shield > 0 ? '🛡️ ' + Math.ceil(ball.shield) : '';
   $('magnet').textContent = ball.magnet > 0 ? '🧲 ' + Math.ceil(ball.magnet) : '';
   $('slow').textContent = ball.slow > 0 ? '🐢 ' + Math.ceil(ball.slow) : '';
   $('double').textContent = ball.double > 0 && !(ball.five > 0) ? '✖️2 ' + Math.ceil(ball.double) : '';
   $('five').textContent = ball.five > 0 ? '✖️5 ' + Math.ceil(ball.five) : '';
+  const xf = ['rocket', 'giant', 'cube'].find(k => ball[k] > 0);
+  $('xform').textContent = xf ? XFORM[xf].icon + ' ' + Math.ceil(ball[xf]) : '';
   $('gems').textContent = '💎 ' + (S.bank + S.gems - S.banked);
   $('best').textContent = '🏆 ' + (S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best);
   $('mute').textContent = muted ? '🔇' : '🔊';
@@ -551,6 +619,8 @@ const RAMP_AT = 5300, RAMP = 0.008, RAMP_MAX = 100, W_RAMP = 0.006, W_RAMP_MAX =
 const rampUp = z => { const w = curW(); return w ? clamp((z - w.len) * W_RAMP, 0, W_RAMP_MAX) : clamp((z - RAMP_AT) * RAMP, 0, RAMP_MAX); };
 function runSpeed(z) {
   const w = curW();
+  if (S.custom) return [15, 23, 32][S.custom.sp] || 23;
+  if (S.story) return Math.min(w.cap, speedAt(z) * w.mul + HARD_SPEED * w.hard);
   if (w) return Math.min(w.cap, speedAt(z) * w.mul + HARD_SPEED * w.hard) + rampUp(z);
   return speedAt(z) + HARD_SPEED * S.hard + TURBO_SPEED * (z >= TURBO_AT ? 1 : 0) + rampUp(z);
 }
@@ -595,19 +665,21 @@ async function prepWorld(id) {
 function start(mighty, fresh, wid) {
   const id = typeof mighty === 'boolean' ? wid || null : S.wid;
   if (id && !prepared[id] && S.phase !== 'loading') { prepWorld(id).then(() => start(mighty, fresh, wid)); return; }
-  if (typeof mighty === 'boolean') { S.mighty = mighty; S.wid = wid || null; }   // Play Again keeps the current mode
+  if (typeof mighty === 'boolean') { S.mighty = mighty; S.wid = wid || null; S.story = S.storyNext || null; S.custom = S.customNext || null; S.storyNext = S.customNext = null; }   // Play Again keeps the current mode
   if (S.mighty && !S.mightyOpen) return;
   const w = curW();
   // normal runs start at the furthest level reached so far, unless asked to start over; worlds at their own.
   // Play Again goes back to where this run began (only a paid continue picks up where the ball was lost)
-  if (typeof mighty === 'boolean') S.startZ = w ? (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
+  if (S.story || S.custom) S.startZ = 0;
+  else if (typeof mighty === 'boolean') S.startZ = w ? (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
   applyTheme(S.wid || 'classic');
   ac(); reset();
   S.phase = 'play';
   for (const id of ['menu', 'over']) $(id).classList.add('hidden');
   for (const id of ['hud', 'powers', 'lvbar']) $(id).classList.remove('hidden');
-  for (const id of ['shop', 'wdone']) $(id).classList.add('hidden');
-  if (w) {
+  for (const id of ['shop', 'wdone', 'story', 'stDone', 'editor']) $(id).classList.add('hidden');
+  if (S.story || S.custom) storyBegin();
+  else if (w) {
     loadSong(S.wid); if (S.wid === 'golden') { loadEarth(); S.eMsg = 0; }
     if (w.runSong) loadSong(w.runSong).then(runMusicStart);
     if (S.level > w.levels) startDrop();   // resuming at the world's finale
@@ -615,15 +687,16 @@ function start(mighty, fresh, wid) {
   } else if (S.mighty) say('MIGHTY LEVEL 💀', '#ff3355');
   else if (S.startZ > 0) say(`Level ${S.level}`, '#80ffdb');
   if (upLv('start')) ball.shield = 5;   // the shop's head-start shield
+  ghostBegin();
   if (!w && !S.mighty && !S.timed && isRhythmLevel(S.level)) startDrop();   // resuming at a Rhythm World level
   if (S.timed) say('⏱️ Time Attack!\n60 s · each 💎 = +1 s', '#5ee7ff');
   hud();
 }
 function goMenu() {
   musicStop(); runMusicStop(); if (AC && AC.state === 'suspended') AC.resume();
-  S.mighty = false; S.wid = null; S.startZ = 0; applyTheme('classic'); reset(); S.phase = 'menu';
+  S.mighty = false; S.wid = null; S.startZ = 0; S.story = S.custom = null; applyTheme('classic'); reset(); S.phase = 'menu';
   $('msg').classList.remove('show'); S.msgT = 0;
-  for (const id of ['over', 'hud', 'powers', 'lvbar', 'wdone', 'shop']) $(id).classList.add('hidden');
+  for (const id of ['over', 'hud', 'powers', 'lvbar', 'wdone', 'shop', 'stDone', 'bossBar']) $(id).classList.add('hidden');
   menuUI(); $('menu').classList.remove('hidden');
 }
 function menuUI() {
@@ -820,9 +893,9 @@ function end(fell) {
   musicStop(true); runMusicStop(true);
 }
 function showOver(fell) {
-  S.phase = 'over';
+  S.phase = 'over'; ghostSave();
   $('msg').classList.remove('show'); S.msgT = 0;
-  const sc = score(), best = S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best, rec = sc > best;
+  const sc = score(), best = S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best, rec = sc > best && !S.story && !S.custom;
   if (rec && S.timed) { S.bestTime = sc; save('rb_best_time', sc); }
   else if (rec && S.mighty) { S.bestMighty = sc; save('rb_best_mighty', sc); }
   else if (rec) { S.best = sc; save('rb_best', sc); }
@@ -870,7 +943,7 @@ cv.addEventListener('pointermove', e => {
   }
 });
 // on ice the ball slides after the finger instead of following it exactly
-const slides = () => S.world === 'run' && (!!(curW() && curW().slide) || (!S.wid && S.snowK > 0.5));   // ice, or snow on the road
+const slides = () => S.world === 'run' && !(ball && ball.cube > 0) && (!!(curW() && curW().slide) || (!S.wid && S.snowK > 0.5));   // ice, or snow on the road
 // a tap (no real drag) is a jump
 const up = e => {
   if (!touch || e.pointerId !== touch.id) return;
@@ -897,6 +970,7 @@ function settingsUI() {
   $('setVibe').classList.toggle('on', !vibeOff);
   $('setGemSnd').classList.toggle('on', !gemSndOff);
   $('setHopSnd').classList.toggle('on', !hopSndOff);
+  $('setGhost').classList.toggle('on', ghostOn);
   for (const b of $('setQuality').children) b.classList.toggle('on', b.dataset.q === quality);
   $('qualityNote').textContent = QUALITY_NOTES[quality];
   for (const b of $('setFps').children) b.classList.toggle('on', +b.dataset.f === fps);
@@ -905,6 +979,7 @@ function settingsUI() {
 $('openSettings').onclick = () => { settingsUI(); $('menu').classList.add('hidden'); $('settings').classList.remove('hidden'); };
 $('setClose').onclick = () => { $('settings').classList.add('hidden'); $('menu').classList.remove('hidden'); };
 $('setSound').onclick = () => { muted = !muted; save('rb_mute', muted ? '1' : '0'); if (M.gain) M.gain.gain.value = muted ? 0 : 0.7; settingsUI(); hud(); if (!muted) sfx.gem(1); };
+$('setGhost').onclick = () => { ghostOn = !ghostOn; save('rb_ghost_on', ghostOn ? '1' : '0'); settingsUI(); sfx.gem(1); };
 $('setHopSnd').onclick = () => { hopSndOff = !hopSndOff; save('rb_hopsnd', hopSndOff ? '0' : '1'); settingsUI(); sfx.gem(1); };
 $('setGemSnd').onclick = () => { gemSndOff = !gemSndOff; save('rb_gemsnd', gemSndOff ? '0' : '1'); settingsUI(); sfx.gem(); };
 $('setVibe').onclick = () => { vibeOff = !vibeOff; save('rb_vibe', vibeOff ? '0' : '1'); settingsUI(); buzz(40); };
@@ -1009,6 +1084,8 @@ function step(dt) {
     if (S.timeLeft <= 0) { S.timeLeft = 0; S.timeUp = true; sfx.level(); buzz([80, 60, 160]); say("Time's up! ⏱️", '#5ee7ff'); end(false); }
   }
   if (S.phase === 'play' && S.world !== 'rhythm') { skyStep(dt); windStep(dt); }
+  ghostStep(dt);
+  if ((S.story || S.custom) && S.phase === 'play' && S.world === 'run') storyStep(dt);
   if (S.msgT > 0) { S.msgT -= dt; if (S.msgT <= 0) $('msg').classList.remove('show'); }
   if (S.phase === 'ending') { S.endT -= dt; if (S.endT <= 0) showOver(S.endFell); }
   if (S.phase === 'menu' || S.phase === 'loading') { ball.z += 6 * dt; ball.rot += 6 * dt / R; ball.x = Math.sin(time * 0.8) * 1.2; }
@@ -1018,6 +1095,7 @@ function step(dt) {
     if (!b.dead && !b.fall) {
       b.slowF += ((b.slow > 0 ? 0.6 : 1) - b.slowF) * Math.min(1, dt * 4);
       b.speed = (curW() ? runSpeed(b.z) : speedAt(b.z) + HARD_SPEED * S.hard + TURBO_SPEED * S.turbo + rampUp(b.z)) * b.slowF;
+      if (b.rocket > 0) b.speed *= 1.35;
       if (S.wid !== 'golden') {   // gravity along the slope: faster down the dips, slower up the rises
         const sl = (elev(b.z + 1) - elev(b.z - 1)) / 2;
         S.slopeV += (-sl * 45 - S.slopeV) * Math.min(1, dt * 1.5); b.speed = Math.max(4, b.speed + S.slopeV);
@@ -1038,7 +1116,7 @@ function step(dt) {
         b.x = clamp(b.x, -HALF + R, HALF - R); b.tx = b.x; b.vx = 0;
       }
       // the wind and knocks off boxes push it sideways; it scrapes along the edge rather than going over
-      const push = S.wind + b.kick;
+      const push = (b.cube > 0 ? 0 : S.wind) + b.kick;   // the heavy cube doesn't blow about
       if (Math.abs(push) > 0.01) {
         if (slides()) b.vx += push * dt * 3; else b.x += push * dt;
         const lim = HALF - R;
@@ -1057,6 +1135,8 @@ function step(dt) {
       b.z += (h.z1 - R * 1.2 - b.z) * Math.min(1, dt * 5);
       b.x += (h.c - HALF + 0.5 - b.x) * Math.min(1, dt * 4);
       b.rot += 6 * dt;
+    } else if (b.rocket > 0) {
+      b.y += (3.3 - b.y) * Math.min(1, dt * 4); b.vy = 0; b.air = true; b.bounced = false; b.cleared = false;
     } else if (b.air) {
       b.vy -= (b.vy > 0 ? 22 : 32) * (curW() && curW().lowG ? 0.62 : 1) * dt; b.y += b.vy * dt;   // drops faster than it rises: feels heavy (floaty in space)
       const under = rowAt(Math.floor(b.z / ROW)).cells[clamp(Math.floor(b.x + HALF), 0, COLS - 1)];
@@ -1067,7 +1147,7 @@ function step(dt) {
         const v = -b.vy; b.y = BLOCK_H; b.vy = 0; b.air = false; b.bounced = false; thud(v);
       } else if (b.y <= 0) {
         const row = rowAt(Math.floor(b.z / ROW)), c = clamp(Math.floor(b.x + HALF), 0, COLS - 1);
-        if (row.cells[c] === HOLE) { b.y = 0; b.air = false; overHole(); }
+        if (row.cells[c] === HOLE && !(b.cube > 0)) { b.y = 0; b.air = false; overHole(); }
         else {
           const v = -b.vy; b.y = 0; b.vy = 0; b.air = false;
           // like a real ball it keeps bouncing, each hop smaller, until it settles
@@ -1085,7 +1165,7 @@ function step(dt) {
     }
     if (S.phase === 'play' && !b.dead) {
       const i = Math.floor(b.z / ROW), row = rowAt(i), c = clamp(Math.floor(b.x + HALF), 0, COLS - 1);
-      if (!b.air && !b.fall && row.cells[c] === HOLE) overHole();
+      if (!b.air && !b.fall && row.cells[c] === HOLE && !(b.cube > 0)) overHole();
       // the jump pad launches the ball the moment it reaches it: rolling, mid-bounce, or passing over after a tap
       if (!b.fall && b.y < 1.6 && row.cells[c] === PAD && b.padRow !== i && b.z - i * ROW > 0.05) {
         b.padRow = i; b.air = true; b.vy = Math.max(b.vy, 11); b.cleared = true; b.bounced = false;
@@ -1096,6 +1176,13 @@ function step(dt) {
         if (b.z + R * 0.7 < j * ROW + 0.3 || b.z - R * 0.7 > j * ROW + ROW - 0.3) return false;
         const gap = Math.abs(b.x - clamp(b.x, x0, x1));
         if (gap >= R * 0.7) { if (gap < R * 0.7 + 0.3) nearMiss(m || j * 8 + k); return false; }
+        if (b.giant > 0) {   // the giant ball flattens whatever it meets
+          if (m) m.gone = true; else r.cells[k] = FLOOR;
+          r.dirty = true; S.shake = Math.max(S.shake, 0.18);
+          burst((x0 + x1) / 2, 0.5, j * ROW + 1, [TH.box[0], TH.box[2], 0xffffff], 18, 4); smoke((x0 + x1) / 2, 0.4, j * ROW + 1, 2, 0xaaaab8, 0.7, 0.8);
+          noise(0.25, 0.4, 700); buzz(30);
+          return false;
+        }
         const pen = R * 0.7 - gap, beside = (b.prevZ != null ? b.prevZ : b.z) + R * 0.7 > j * ROW + 0.55;
         if ((beside || pen < 0.16) && !b.air) {
           const dir = b.x < (x0 + x1) / 2 ? -1 : 1, nx = dir < 0 ? x0 - R * 0.7 - 0.02 : x1 + R * 0.7 + 0.02;
@@ -1150,7 +1237,7 @@ function step(dt) {
       for (let j = Math.floor(z0 / ROW); j <= Math.floor(z1 / ROW); j++) {
         const r = rowAt(j), l = r.laser, lz = j * ROW + 1;
         if (b.dead || !l || l.gone || lz < z0 || lz > z1) continue;
-        const hit = l.type === 'fence' ? laserLit(l) && b.y < LASER_Y + 0.03 : Math.abs(b.x - sweepX(l)) < R * 0.8 + 0.05;
+        const hit = !(b.rocket > 0 || b.giant > 0) && (l.type === 'fence' ? laserLit(l) && b.y < LASER_Y + 0.03 : Math.abs(b.x - sweepX(l)) < R * 0.8 + 0.05);
         if (!hit) continue;
         if (b.shield > 0) {
           l.gone = true; r.dirty = true; b.shield = 0; S.shake = 0.2;
@@ -1170,7 +1257,7 @@ function step(dt) {
           const gx = k - HALF + 0.5, gz = j * ROW + 1;
           if (b.magnet > 0 || (pet && Math.abs(gx - b.x) < 1.8 && gz - b.z < 5)) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }   // the magnet, or the pet
           if (Math.abs(gx - b.x) < 0.65 && Math.abs(gz - b.z) < 0.7 && b.y < 1.2) {
-            S.gems += gemValue(); sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
+            S.gems += gemValue(); S.gemsGot++; sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
             hideGemMesh(r2, k);
             burst(gx, 0.6, gz, [0x80ffdb, 0xffffff, 0x4cc9f0], 12, 2.5);
             return false;
@@ -1187,6 +1274,7 @@ function step(dt) {
           else if (pw.type === 'slow') add('slow', 6, 'Slow motion! 🐢', '#9fd8ff');
           else if (pw.type === 'double') add('double', 10 + gx, 'Double gems! ✖️2', '#ffd60a');
           else if (pw.type === 'five') add('five', 10 + gx, 'Gems ×5! 💎', '#ff4fd8');
+          else if (XFORM[pw.type]) transform(pw.type);
           else add('shield', 15 + 3 * upLv('shield'), 'Shield! 🛡️', '#80ffdb');
           sfx.power(); buzz([20, 30, 20]);
           burst(b.x, 0.6, b.z + 0.5, [0x80ffdb, 0xffffff, 0x4cc9f0], 20, 3);
@@ -1197,6 +1285,7 @@ function step(dt) {
       if (b.slow > 0) b.slow = Math.max(0, b.slow - dt);
       if (b.double > 0) b.double = Math.max(0, b.double - dt);
       if (b.five > 0) b.five = Math.max(0, b.five - dt);
+      for (const k of ['rocket', 'giant', 'cube']) if (b[k] > 0 && (b[k] -= dt) <= 0) untransform(k);
       // 5000 m down the track the game turns hard, and keeps getting harder up to 9000 m
       if (!curW() && b.z >= HARD_AT) {
         if (!S.hard) { say('HARD MODE 💀', '#ff3355'); sfx.level(); buzz([80, 60, 80]); }
@@ -1220,12 +1309,13 @@ function step(dt) {
         const k = Math.min(1, dt * 9);
         g.x += (b.x - g.x) * k; g.y += (b.y + R - g.y) * k; g.z += (b.z - g.z) * k;
         if (Math.hypot(g.x - b.x, g.z - b.z) > 0.35) return true;
-        S.gems += gemValue(); sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
+        S.gems += gemValue(); S.gemsGot++; sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
         if (g.mesh) scene.remove(g.mesh);
         return false;
       });
       const w = curW(), early = dropEdge() != null ? DROP_RUN : 0;   // into the finale a little before the edge
-      if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
+      if (S.story || S.custom) {}   // a story stage or a home-made track ends at its finish line (storyStep)
+      else if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
         S.level++; S.levelZ += w.len; sfx.level();
         if (S.level > (+load('rb_wlv_' + S.wid) || 1)) save('rb_wlv_' + S.wid, S.level);
         S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
@@ -1840,7 +1930,7 @@ function dayAt(t) {
   const seg = DAY_HOLD + DAY_BLEND, k = Math.floor(t / seg) % DAY.length, u = clamp((t % seg - DAY_HOLD) / DAY_BLEND, 0, 1);
   return [DAY[k], DAY[(k + 1) % DAY.length], u * u * (3 - 2 * u)];
 }
-const stormy = () => !S.wid || S.wid === 'neon';
+const stormy = () => (!S.wid && !S.custom) || S.wid === 'neon';
 function skyStep(dt) {
   if (!S.wid) S.dayT += dt;
   if (!stormy()) return;
@@ -1865,7 +1955,7 @@ function skyStep(dt) {
 }
 // gusts of side wind on the main track: a warning sign first, then a push for a few seconds
 function windStep(dt) {
-  if (S.wid || S.world !== 'run') { S.wind *= Math.exp(-dt * 3); S.windOn = S.windWarn = 0; return; }
+  if (S.wid || S.custom || S.story || S.world !== 'run') { S.wind *= Math.exp(-dt * 3); S.windOn = S.windWarn = 0; return; }
   S.windT -= dt;
   if (S.windWarn > 0) { if ((S.windWarn -= dt) <= 0) { S.windOn = rand(3, 5); buzz([10, 30, 10]); noise(1.6, 0.3, 500); } }
   else if (S.windOn > 0) S.windOn -= dt;
@@ -1938,6 +2028,358 @@ function skyRender(dt) {
   hemi.intensity += S.bolt * 2.2 * sk;
   $('bolt').style.opacity = (S.bolt * S.bolt * 0.55 * sk).toFixed(3);
   rainNoise(S.phase === 'play' ? sk : 0);
+}
+
+// ---------- story mode ----------
+// five chapters of six stages; each chapter ends with a boss. Stars: finish, half the gems, most of the gems with no second chance
+const seeded = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const CHAPTERS = [
+  { n: 'Purple Valley', icon: '🟣', wid: null, c: '#c77dff', boss: ['Shadow Golem', 0x6a3aa8, 0xc77dff],
+    text: 'Five monsters stole the crystals of the Rolling Kingdom. Roll out and win them back!' },
+  { n: 'Frozen Peaks', icon: '❄️', wid: 'ice', c: '#7cc6fe', boss: ['Frost Dragon', 0x4a9ad6, 0xe0fbff],
+    text: 'The Frost Dragon froze the mountains. The ice slides and icicles fall.' },
+  { n: 'Fire Mountain', icon: '🌋', wid: 'lava', c: '#ff7b00', boss: ['Lava Titan', 0xa82a00, 0xffb000],
+    text: 'The Lava Titan woke up. The floor breaks and fire bursts from below.' },
+  { n: 'Neon Nights', icon: '🌃', wid: 'neon', c: '#ff4fd8', boss: ['Neon Mech', 0x2a1050, 0xff4fd8],
+    text: 'A giant machine rules the city of lights. Walls slide and lasers sweep.' },
+  { n: 'Star Road', icon: '🪐', wid: 'space', c: '#4cc9f0', boss: ['Void King', 0x14082e, 0x4cc9f0],
+    text: 'The Void King waits at the end of space with the last crystal.' } ];
+const STAGES = CHAPTERS.flatMap((ch, c) => Array.from({ length: 6 }, (_, k) => {
+  const idx = c * 6 + k, base = ch.wid ? WORLDS[ch.wid] : {}, boss = k === 5;
+  const w = Object.assign({}, base, { n: ch.n, icon: ch.icon, levels: 1, runSong: null, oneSong: false,
+    len: boss ? 1e6 : 650 + k * 90 + c * 40, mul: 1 + idx * 0.025, cap: 30 + idx * 1.1, hard: Math.min(0.9, 0.04 + idx * 0.03), calm: boss });
+  return { idx, c, k, boss, w, label: `${ch.icon} ${c + 1}-${k + 1}` };
+}));
+const storyStars = () => { const a = loadJSON('rb_story', []); return Array.from({ length: STAGES.length }, (_, i) => a[i] || 0); };
+const stageOpen = (i, st) => i === 0 || st[i - 1] > 0;
+function openStory() {
+  for (const id of ['menu', 'stDone', 'over']) $(id).classList.add('hidden');
+  const st = storyStars(), tot = st.reduce((a, b) => a + b, 0);
+  $('stStars').textContent = `⭐ ${tot}/${STAGES.length * 3}`;
+  $('stList').innerHTML = CHAPTERS.map((ch, c) => {
+    const open = stageOpen(c * 6, st);
+    return `<div class="chap${open ? '' : ' lock'}" style="--c:${ch.c}"><h3>${ch.icon} Chapter ${c + 1} · ${ch.n}</h3><p>${open ? ch.text : '🔒 Beat the boss before to open'}</p><div class="nodes">` +
+      STAGES.slice(c * 6, c * 6 + 6).map(g => `<button class="node${g.boss ? ' boss' : ''}" data-st="${g.idx}" ${stageOpen(g.idx, st) ? '' : 'disabled'}>${g.boss ? '🐲' : g.k + 1}<small>${'⭐'.repeat(st[g.idx])}</small></button>`).join('') + '</div></div>';
+  }).join('');
+  $('story').classList.remove('hidden');
+  const next = st.findIndex((v, i) => !v && stageOpen(i, st)); const el = $('stList').querySelector(`[data-st="${next}"]`);
+  if (el) el.scrollIntoView({ block: 'center' });
+}
+function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
+$('openStory').onclick = openStory;
+$('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
+$('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
+function storyBegin() {
+  if (S.custom) { say('✏️ Your track!\nGo!', '#b388ff'); return; }
+  const g = S.story, ch = CHAPTERS[g.c];
+  say(g.boss ? `🐲 BOSS!\n${ch.boss[0]}` : `${ch.icon} Stage ${g.c + 1}-${g.k + 1}\n${ch.n}`, ch.c);
+  if (g.boss) bossStart(ch);
+}
+function storyStep(dt) {
+  const b = ball;
+  if (S.custom && b.z >= S.custom.rows * ROW) return stageComplete();
+  if (S.story && !S.story.boss && b.z >= S.story.w.len) return stageComplete();
+  if (S.boss) bossStep(dt);
+}
+function stageComplete() {
+  const b = ball; ghostSave();
+  S.phase = 'done'; musicStop(true); runMusicStop(true); $('msg').classList.remove('show'); $('bossBar').classList.add('hidden');
+  sfx.level(); buzz([60, 40, 60, 40, 200]);
+  const share = S.gemsAll ? S.gemsGot / S.gemsAll : 1;
+  let stars = 1 + (share >= 0.5 ? 1 : 0) + (share >= 0.8 && !S.continues ? 1 : 0), info = '', reward = 0;
+  if (S.custom) {
+    $('sdIcon').textContent = '🏁'; $('sdTitle').textContent = 'Track Complete!';
+    info = `${S.gemsGot} 💎 picked up`; $('sdNext').textContent = '✏️ Edit'; $('sdNext').classList.remove('hidden'); $('sdBack').classList.add('hidden');
+  } else {
+    const g = S.story, st = storyStars(), was = st[g.idx], ch = CHAPTERS[g.c];
+    if (g.boss) stars = 3 - Math.min(2, S.continues);   // a boss: three stars without a second chance
+    reward = (stars > was ? (stars - was) * (40 + g.idx * 8) : 0) + (was ? 0 : g.boss ? 1000 : 100);
+    st[g.idx] = Math.max(was, stars); save('rb_story', JSON.stringify(st));
+    S.gems += reward;
+    $('sdIcon').textContent = g.boss ? '🏆' : '🏁'; $('sdTitle').textContent = g.boss ? `${ch.boss[0]} defeated!` : `Stage ${g.c + 1}-${g.k + 1} Complete!`;
+    const nextCh = CHAPTERS[g.c + 1];
+    info = (g.boss ? (nextCh ? `💎 Crystal ${g.c + 1} of 5 is back!<br><i>${nextCh.text}</i>` : '👑 All five crystals are home.<br>You saved the Rolling Kingdom!') + '<br>' : '') +
+      (S.gemsAll ? `Gems ${S.gemsGot}/${S.gemsAll}` : '') + (reward ? `<br>Reward <b>+${reward} 💎</b>` : '');
+    $('sdNext').textContent = 'Next ▶'; $('sdNext').classList.toggle('hidden', g.idx + 1 >= STAGES.length); $('sdBack').classList.remove('hidden');
+  }
+  S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
+  $('sdStars').innerHTML = [0, 1, 2].map(k => k < stars ? '⭐' : '<i>⭐</i>').join('');
+  $('sdInfo').innerHTML = info + `<br>You have ${S.bank} 💎`;
+  $('stDone').classList.remove('hidden'); hud();
+}
+$('sdNext').onclick = () => { if (S.custom) return openMaker(); playStage(S.story.idx + 1); };
+$('sdAgain').onclick = () => { $('stDone').classList.add('hidden'); start(); };
+$('sdBack').onclick = () => { goMenu(); openStory(); };
+$('sdMenu').onclick = goMenu;
+
+// ---------- bosses ----------
+// a monster flying ahead of the ball throws rocks onto the lanes (a red ring marks where each lands); glowing
+// orbs on the track fire a bolt at it when picked up
+let bossModels = {};
+function makeBoss(col, glow) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.3, emissive: col, emissiveIntensity: 0.15 }), e = new THREE.MeshBasicMaterial({ color: glow });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m); body.scale.set(1.6, 1.2, 2.1); g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 12), m); head.position.set(0, 0.7, 1.9); g.add(head);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10), m); jaw.scale.set(1, 0.45, 1.2); jaw.position.set(0, 0.25, 2.45); g.add(jaw);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), e); mouth.position.set(0, 0.42, 2.75); g.add(mouth);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), e); eye.position.set(s * 0.38, 0.98, 2.6); g.add(eye);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 10), new THREE.MeshStandardMaterial({ color: 0xf0e6d0, roughness: 0.4 })); horn.position.set(s * 0.5, 1.45, 1.7); horn.rotation.set(-0.5, 0, s * -0.35); g.add(horn);
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(3.4, 0.9); sh.lineTo(2.8, -0.2); sh.lineTo(3.2, -1.1); sh.lineTo(1.8, -0.7); sh.lineTo(0.2, -1.2); sh.lineTo(0, 0);
+    const wing = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: col, emissive: glow, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.6 }));
+    const pivot = new THREE.Group(); pivot.position.set(s * 1.1, 0.8, 0.2); pivot.rotation.x = -Math.PI / 2; wing.scale.x = s; pivot.add(wing); g.add(pivot);
+    (g.userData.wings = g.userData.wings || []).push([pivot, s]);
+  }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 12), m); tail.position.set(0, -0.1, -2.6); tail.rotation.x = -Math.PI / 2 - 0.2; g.add(tail);
+  g.userData.mat = m; g.userData.mouth = mouth; g.scale.setScalar(1.25);
+  return g;
+}
+function bossStart(ch) {
+  const [name, col, glow] = ch.boss, key = name;
+  const mesh = bossModels[key] || (bossModels[key] = makeBoss(col, glow));
+  scene.add(mesh);
+  S.boss = { name, hp: 4 + S.story.c, max: 4 + S.story.c, mesh, glow, t: 3, orbT: 2.5, fire: [], orbs: [], bolts: [], dead: 0, flash: 0, x: 0, rate: 1 + S.story.c * 0.12 };
+  $('bossName').textContent = '🐲 ' + name; $('bossHp').style.width = '100%'; $('bossBar').classList.remove('hidden');
+  tone(70, 1.4, 'sawtooth', 0.3, 40); noise(1.2, 0.4, 300); S.shake = 0.4; buzz([80, 40, 160]);
+}
+function bossClear() {
+  const B = S.boss; if (!B) return;
+  scene.remove(B.mesh); for (const o of [...B.fire, ...B.orbs, ...B.bolts]) { if (o.mesh) scene.remove(o.mesh); if (o.ring) scene.remove(o.ring); }
+  S.boss = null; $('bossBar').classList.add('hidden');
+}
+const bossPos = (B, v) => Wp(B.x, 5.2 + Math.sin(time * 1.6) * 0.5, ball.z + 22, v);
+function bossStep(dt) {
+  const B = S.boss, b = ball;
+  if (B.dead) { if ((B.dead -= dt) <= 0) { bossClear(); stageComplete(); } return; }
+  B.x = Math.sin(time * 0.6) * 1.7;
+  // attack: rocks onto one to three lanes ahead, always leaving two lanes clear
+  if ((B.t -= dt) <= 0) {
+    B.t = rand(1.5, 2.5) * (0.55 + 0.45 * B.hp / B.max) / B.rate;
+    const j = Math.floor((b.z + b.speed * 1.3 + 8) / ROW), r = rowAt(j), free = [0, 1, 2, 3, 4].filter(c => r.cells[c] === FLOOR).sort(() => Math.random() - 0.5);
+    const n = Math.min(free.length - 2, ri(1, B.hp <= B.max / 2 ? 3 : 2));
+    const at = bossPos(B, new THREE.Vector3());
+    for (let k = 0; k < n; k++) {
+      const c = free[k], mesh = new THREE.Mesh(GEO.lamp, new THREE.MeshBasicMaterial({ color: 0xff7a1a })); mesh.scale.setScalar(0.45);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 24), new THREE.MeshBasicMaterial({ color: 0xff2e3a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; Wp(c - HALF + 0.5, 0.03, j * ROW + 1, ring.position);
+      scene.add(mesh, ring); B.fire.push({ c, j, t: 1.15, t0: 1.15, from: at.clone(), mesh, ring });
+    }
+    if (n > 0) { tone(140, 0.4, 'sawtooth', 0.12, 60); B.roar = 0.4; }
+  }
+  for (const f of B.fire) if ((f.t -= dt) <= 0) {   // the rock lands: a box on that lane
+    const r = rowAt(f.j); if (r.cells[f.c] === FLOOR) { r.cells[f.c] = BLOCK; r.gems = r.gems.filter(k => k !== f.c); r.dirty = true; }
+    burst(f.c - HALF + 0.5, 0.4, f.j * ROW + 1, [B.glow, 0xffffff, 0xff6a00], 14, 3); smoke(f.c - HALF + 0.5, 0.3, f.j * ROW + 1, 2, 0x8a8a96, 0.8, 0.9);
+    noise(0.3, 0.3, 500); if (Math.abs(f.j * ROW - b.z) < 25) { S.shake = Math.max(S.shake, 0.12); buzz(20); }
+    scene.remove(f.mesh, f.ring);
+  }
+  B.fire = B.fire.filter(f => f.t > 0);
+  // power orbs on a clear lane ahead
+  if ((B.orbT -= dt) <= 0) {
+    B.orbT = rand(3.2, 4.8);
+    const j = Math.floor((b.z + 75) / ROW), r = rowAt(j), free = [0, 1, 2, 3, 4].filter(c => r.cells[c] === FLOOR);
+    if (free.length) {
+      const c = free[ri(0, free.length - 1)], mesh = new THREE.Group();
+      mesh.add(new THREE.Mesh(GEO.lamp, new THREE.MeshBasicMaterial({ color: 0x80ffdb })));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.add(ring);
+      mesh.scale.setScalar(0.3); scene.add(mesh); B.orbs.push({ x: c - HALF + 0.5, z: j * ROW + 1, mesh });
+    }
+  }
+  B.orbs = B.orbs.filter(o => {
+    if (o.z < b.z - 6) { scene.remove(o.mesh); return false; }
+    if (Math.abs(o.x - b.x) < 0.75 && Math.abs(o.z - b.z) < 1 && b.y < 1.8) {
+      scene.remove(o.mesh); sfx.power(); buzz([20, 20, 40]); say('Power orb! ⚡', '#80ffdb');
+      const mesh = new THREE.Mesh(GEO.lamp, new THREE.MeshBasicMaterial({ color: 0x80ffdb })); mesh.scale.setScalar(0.35); scene.add(mesh);
+      B.bolts.push({ t: 0, mesh, from: Wp(b.x, b.y + 0.6, b.z) });
+      return false;
+    }
+    return true;
+  });
+  B.bolts = B.bolts.filter(o => {
+    o.t += dt / 0.55;
+    if (o.t < 1) return true;
+    scene.remove(o.mesh); B.hp--; B.flash = 0.35; $('bossHp').style.width = (B.hp / B.max * 100) + '%';
+    const at = bossPos(B, new THREE.Vector3());
+    for (let k = 0; k < 24; k++) { const m = partPool.find(p => !p.visible); if (!m) break; m.material = MAT.partFor([0x80ffdb, 0xffffff, B.glow][k % 3]); m.position.copy(at); m.visible = true; m.scale.setScalar(1.6); parts.push({ mesh: m, vx: rand(-5, 5), vy: rand(-2, 5), vz: rand(-5, 5), life: rand(0.5, 1) }); }
+    tone(90, 0.7, 'sawtooth', 0.25, 50); noise(0.5, 0.45, 900); S.shake = 0.3; buzz([40, 30, 80]);
+    if (B.hp <= 0) {
+      B.dead = 2.4; say(`${B.name}\ndefeated! 🏆`, '#ffd166'); B.t = 99; B.orbT = 99;
+      for (const f of B.fire) scene.remove(f.mesh, f.ring); B.fire = [];
+      tone(60, 2, 'sawtooth', 0.3, 30); noise(2, 0.6, 400); buzz([100, 50, 100, 50, 300]);
+    } else say(`Hit! 💥 ${B.hp} left`, '#ffd166');
+    return false;
+  });
+}
+function bossRender(dt) {
+  const B = S.boss; if (!B) return;
+  const b = ball, m = B.mesh;
+  bossPos(B, m.position);
+  if (B.dead) { m.position.y -= (2.4 - B.dead) * 3; m.rotation.z += dt * 3; if (Math.random() < 0.6) { burst(B.x, 4, b.z + 22, [B.glow, 0xffffff, 0xff6a00], 3, 5); smoke(B.x, 4, b.z + 22, 1, 0x555560, 1.5, 1.2); } }
+  else m.lookAt(Wp(b.x, b.y + 1, b.z));
+  for (const [w, s] of m.userData.wings) w.rotation.y = s * 0.5 * Math.sin(time * 7);
+  B.flash = Math.max(0, B.flash - dt); B.roar = Math.max(0, (B.roar || 0) - dt);
+  m.userData.mat.emissiveIntensity = 0.15 + B.flash * 2.5; m.userData.mouth.scale.setScalar(1 + B.roar * 2);
+  const v = new THREE.Vector3();
+  for (const f of B.fire) {   // an arc from the boss down onto the lane
+    const u = 1 - f.t / f.t0; Wp(f.c - HALF + 0.5, 0.5, f.j * ROW + 1, v);
+    f.mesh.position.lerpVectors(f.from, v, u); f.mesh.position.y += Math.sin(u * Math.PI) * 4;
+    f.ring.material.opacity = 0.45 + 0.45 * Math.sin(time * 18); f.ring.scale.setScalar(1 + u * 0.6);
+  }
+  for (const o of B.orbs) { Wp(o.x, 0.8 + Math.sin(time * 4 + o.z) * 0.15, o.z, o.mesh.position); o.mesh.rotation.y = time * 3; }
+  const at = bossPos(B, new THREE.Vector3());
+  for (const o of B.bolts) { o.mesh.position.lerpVectors(o.from, at, Math.min(1, o.t)); o.mesh.position.y += Math.sin(o.t * Math.PI) * 2; }
+}
+
+// ---------- the level maker ----------
+// three tracks of your own: tap the lanes to lay boxes, holes, ramps and gems, then play them
+let ed = { slot: 0, tool: 'B', d: null };
+const ED_START = 6;
+const edLoad = k => loadJSON('rb_ed_' + k, null) || { rows: 100, sp: 1, c: '.'.repeat(500) };
+function openMaker() {
+  goMenu(); $('menu').classList.add('hidden');
+  ed.d = edLoad(ed.slot); edDraw(); $('editor').classList.remove('hidden');
+}
+function edSave() { try { save('rb_ed_' + ed.slot, JSON.stringify(ed.d)); } catch (e) {} }
+function edDraw() {
+  const d = ed.d; let h = '';
+  for (let i = 0; i < d.rows; i++) {
+    h += `<div class="erow${i < ED_START ? ' start' : ''}"><b>${i % 10 === 0 ? i * ROW + 'm' : i === ED_START - 1 ? 'START' : ''}</b>`;
+    for (let k = 0; k < 5; k++) { const ch = d.c[i * 5 + k]; h += `<div class="ec ${ch === '.' ? '' : ch}" data-i="${i * 5 + k}"></div>`; }
+    h += '</div>';
+  }
+  $('edGrid').innerHTML = h;
+  document.querySelectorAll('.edSlots button').forEach(b => b.classList.toggle('on', +b.dataset.slot === ed.slot));
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === ed.tool));
+  document.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === d.sp));
+  $('edLen').textContent = d.rows * ROW + ' m';
+}
+function edPaint(el) {
+  const i = +el.dataset.i; if (Math.floor(i / 5) < ED_START) return;
+  const d = ed.d, ch = d.c[i] === ed.tool ? '.' : ed.tool;
+  d.c = d.c.slice(0, i) + ch + d.c.slice(i + 1); el.className = 'ec ' + (ch === '.' ? '' : ch); edSave(); buzz(5);
+}
+$('edGrid').onclick = e => { const c = e.target.closest('.ec'); if (c) edPaint(c); };
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { ed.tool = b.dataset.tool; edDraw(); });
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { ed.d.sp = +b.dataset.sp; edSave(); edDraw(); });
+document.querySelectorAll('.edSlots button').forEach(b => b.onclick = () => { ed.slot = +b.dataset.slot; ed.d = edLoad(ed.slot); edDraw(); });
+$('edMore').onclick = () => { const d = ed.d; if (d.rows >= 400) return; d.rows += 50; d.c += '.'.repeat(250); edSave(); edDraw(); };
+$('edClear').onclick = () => { ed.d.c = '.'.repeat(ed.d.rows * 5); edSave(); edDraw(); };
+$('edBack').onclick = () => { $('editor').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
+$('edPlay').onclick = () => { S.timed = false; S.customNext = { slot: ed.slot, rows: ed.d.rows, sp: ed.d.sp, c: ed.d.c }; start(false, true); };
+$('openMaker').onclick = openMaker;
+function customRow(i) {
+  const row = newRow(), d = S.custom;
+  if (i >= d.rows) return row;   // past the finish: open road
+  for (let k = 0; k < 5; k++) {
+    const ch = d.c[i * 5 + k];
+    row.cells[k] = ch === 'B' ? BLOCK : ch === 'H' ? HOLE : ch === 'P' ? PAD : FLOOR;
+    if (ch === 'G') { row.gems.push(k); S.gemsAll++; }
+  }
+  return row;
+}
+
+// ---------- the ball's transformations ----------
+// power-ups that turn the ball into something else for a few seconds
+const XFORM = {
+  rocket: { t: 5, icon: '🚀', msg: 'ROCKET! 🚀\nFly over everything', c: '#ffb000' },
+  giant: { t: 7, icon: '🔴', msg: 'GIANT BALL! 🔴\nSmash through', c: '#ff4d6d' },
+  cube: { t: 7, icon: '🧊', msg: 'STEEL CUBE! 🧊\nRoll over the holes', c: '#9fd8ff' } };
+const xfMesh = {};
+function xformModel(k) {
+  if (xfMesh[k]) return xfMesh[k];
+  const g = new THREE.Group();
+  if (k === 'rocket') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.1, 18), new THREE.MeshStandardMaterial({ color: 0xf2f4f8, metalness: 0.5, roughness: 0.3 }));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.55, 18), new THREE.MeshStandardMaterial({ color: 0xff3b4e, metalness: 0.3, roughness: 0.4 })); nose.position.y = 0.82;
+    const win = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4cc9f0, emissive: 0x1a6aa0, metalness: 0.8, roughness: 0.1 })); win.position.set(0, 0.25, 0.24);
+    g.add(body, nose, win);
+    for (let a = 0; a < 3; a++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.3), nose.material); f.position.set(Math.sin(a * 2.09) * 0.3, -0.42, Math.cos(a * 2.09) * 0.3); f.rotation.y = a * 2.09; g.add(f); }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 14), new THREE.MeshBasicMaterial({ color: 0xffb000, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    flame.rotation.x = Math.PI; flame.position.y = -0.95; g.add(flame); g.userData.flame = flame;
+    g.rotation.x = -Math.PI / 2;   // lying along the track, nose forward
+    const holder = new THREE.Group(); holder.add(g); xfMesh[k] = holder; return holder;
+  }
+  if (k === 'cube') {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), new THREE.MeshStandardMaterial({ color: 0xb8c4d6, metalness: 0.9, roughness: 0.25, emissive: 0x1a2a40 }));
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x9fd8ff })); m.add(e); g.add(m);
+  }
+  xfMesh[k] = g; return g;
+}
+function xformIcon(k) {
+  const g = new THREE.Group();
+  if (k === 'rocket') { const m = xformModel('rocket').clone(); m.scale.setScalar(0.55); m.children[0].rotation.x = 0; g.add(m); }
+  else if (k === 'cube') { const m = xformModel('cube').clone(); m.scale.setScalar(0.6); g.add(m); }
+  else { const m = new THREE.Mesh(GEO.ball, new THREE.MeshStandardMaterial({ color: 0xff4d6d, emissive: 0x6a0a20, roughness: 0.3 })); m.scale.setScalar(1.15); g.add(m); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffffff })); g.add(ring);
+  return g;
+}
+function transform(k) {
+  const b = ball;
+  for (const o of ['rocket', 'giant', 'cube']) if (o !== k && b[o] > 0) { b[o] = 0; untransform(o, true); }
+  b[k] = Math.max(0, b[k]) + XFORM[k].t;
+  if (k === 'rocket') { b.air = true; b.vy = 4; sfx.boost(); }
+  if (k === 'giant') { S.shake = 0.3; tone(80, 0.6, 'sawtooth', 0.25, 40); }
+  if (k === 'cube') tone(220, 0.3, 'square', 0.12, 330);
+  say(XFORM[k].msg, XFORM[k].c); buzz([30, 30, 60]);
+  burst(b.x, 0.6, b.z, [0xffffff, 0xffd166, 0x4cc9f0], 30, 4); smoke(b.x, 0.3, b.z, 4, 0xffffff, 0.8, 0.8);
+}
+function untransform(k, quiet) {
+  const b = ball; b[k] = 0;
+  if (k === 'rocket') { b.air = true; b.vy = 0; b.shield = Math.max(b.shield, 1.2); }   // drops back to the road, a moment of shield to land
+  if (!quiet) { burst(b.x, 0.6 + b.y, b.z, [0xffffff, 0x9fd8ff], 16, 3); smoke(b.x, 0.4 + b.y, b.z, 3, 0xffffff, 0.6, 0.7); tone(600, 0.25, 'triangle', 0.1, 300); }
+}
+function xformRender(b) {
+  const k = ['rocket', 'giant', 'cube'].find(x => b[x] > 0), ending = k && b[k] < 1.5 && Math.sin(time * 22) > 0;
+  for (const x of ['rocket', 'cube']) if (xfMesh[x]) xfMesh[x].visible = false;
+  ballGroup.scale.multiplyScalar(b.giant > 0 ? (ending ? 1.5 : 2.1) : 1);
+  if (b.giant > 0) ballGroup.position.y += R * 1.1;
+  if (k === 'rocket' || k === 'cube') {
+    const m = xformModel(k); if (!m.parent) scene.add(m);
+    m.visible = !b.dead && !ending; ballMesh.visible = !b.dead && !!ending;
+    m.position.copy(ballGroup.position);
+    const a = Wp(b.x, 0, b.z - 1), c = Wp(b.x, 0, b.z + 1); m.rotation.y = Math.atan2(a.x - c.x, a.z - c.z);
+    if (k === 'rocket') {
+      m.rotation.z = -clamp(b.x - (S.rkX == null ? b.x : S.rkX), -0.1, 0.1) * 4; S.rkX = b.x;
+      const f = m.children[0].userData.flame; f.scale.set(1, 0.8 + Math.random() * 0.6, 1);
+      if (Math.random() < 0.7) smoke(b.x, b.y + 0.2, b.z - 0.9, 1, 0xffd0a0, 0.35, 0.5);
+    } else m.rotation.x = 0;
+  }
+}
+
+// ---------- the ghost race ----------
+// your best run of the same mode replays beside you as a see-through ball
+let ghostOn = load('rb_ghost_on') !== '0', ghostMesh = null;
+const ghostKey = () => 'rb_ghost_' + (S.timed ? 'time' : S.mighty ? 'mighty' : S.story ? 'st' + S.story.idx : S.custom ? 'ed' + S.custom.slot : S.wid ? 'w_' + S.wid : 'main' + S.startZ);
+function ghostBegin() {
+  S.runT = 0; S.grec = []; S.ghost = ghostOn ? loadJSON(ghostKey(), null) : null; S.gapTxt = ''; $('ghostGap').textContent = '';
+  if (!ghostMesh) {
+    ghostMesh = new THREE.Group();
+    ghostMesh.add(new THREE.Mesh(GEO.ball, new THREE.MeshBasicMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.32, depthWrite: false })));
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, transparent: true, map: canvasTex(128, 64, (g, w, h) => { g.font = '44px system-ui'; g.textAlign = 'center'; g.fillText('👻', w / 2, 48); }) }));
+    tag.scale.set(0.9, 0.45, 1); tag.position.y = 0.8; ghostMesh.add(tag); scene.add(ghostMesh);
+  }
+  ghostMesh.visible = false;
+}
+function ghostStep(dt) {
+  if (S.phase !== 'play' || (S.world !== 'run' && S.world !== 'drop')) return;
+  S.runT += dt;
+  if (S.grec.length < 18000 && S.runT * 10 >= S.grec.length / 3) S.grec.push(Math.round(ball.z * 10) / 10, Math.round(ball.x * 100) / 100, Math.round(ball.y * 100) / 100);
+}
+function ghostSave() {
+  if (!S.grec || S.grec.length < 30) return;
+  const d = Math.floor(ball.z - S.startZ), old = S.ghost || loadJSON(ghostKey(), null);
+  if (!old || d > old.d) try { save(ghostKey(), JSON.stringify({ d, p: S.grec })); } catch (e) {}
+}
+function ghostRender() {
+  if (!ghostMesh) return;
+  const g = S.ghost, run = (S.world === 'run' || S.world === 'drop') && (S.phase === 'play' || S.phase === 'ending' || S.phase === 'paused');
+  const n = g && g.p.length / 3, f = (S.runT || 0) * 10, i = Math.floor(f);
+  ghostMesh.visible = !!(run && g && i < n - 1);
+  if (!ghostMesh.visible) { if (S.gapTxt) { S.gapTxt = ''; $('ghostGap').textContent = ''; } return; }
+  const u = f - i, at = k => g.p[i * 3 + k] + (g.p[i * 3 + 3 + k] - g.p[i * 3 + k]) * u;
+  const z = at(0), x = at(1), y = at(2);
+  Wp(x, y + R, z, ghostMesh.position);
+  const gap = Math.round(ball.z - z), t = gap >= 0 ? `👻 +${gap} m` : `👻 ${gap} m`;
+  if (t !== S.gapTxt) { S.gapTxt = t; const e = $('ghostGap'); e.textContent = t; e.style.color = gap >= 0 ? '#7ae582' : '#ff6b8a'; }
 }
 
 // ---------- realism: a wet road, snow tracks and piles, smoke, speed lines, the wind sign ----------
@@ -2255,7 +2697,8 @@ function buildRow(i) {
   }
   if (row.power) {
     const g = new THREE.Group();
-    if (row.power.type === 'shield') g.add(new THREE.Mesh(GEO.shield, MAT.shield));
+    if (XFORM[row.power.type]) g.add(xformIcon(row.power.type));
+    else if (row.power.type === 'shield') g.add(new THREE.Mesh(GEO.shield, MAT.shield));
     else if (row.power.type === 'slow') {
       const top = new THREE.Mesh(GEO.hour, MAT.slow); top.rotation.x = Math.PI;   // hourglass: two cones tip to tip
       g.add(top, new THREE.Mesh(GEO.hour, MAT.slow));
@@ -2383,6 +2826,7 @@ function render() {
   ballGroup.scale.set(sxz, sy, sxz);
   ballMesh.rotation.set(-b.rot, 0, 0);
   ballMesh.visible = !b.dead;
+  xformRender(b);
   ballLight.position.copy(ballGroup.position).y += 0.7;
   ballLight.intensity = b.dead ? 0 : (1.4 + 1.6 * S.pulse) * clamp(1 + b.y / 4, 0, 1);
   const blink = (t, edge) => t > 0 && (t > edge || Math.sin(time * 20) > 0);
@@ -2395,11 +2839,12 @@ function render() {
 
   // camera follows from behind, tilts with the track, and leans over holes
   const cz = b.z - cam.back;
-  const camPos = Wp(camX, cam.h, cz);
+  S.camLift = (S.camLift || 0) + ((b.rocket > 0 ? b.y + 1.2 : 0) - (S.camLift || 0)) * 0.08;   // the camera climbs with the rocket
+  const camPos = Wp(camX, cam.h + S.camLift, cz);
   if (S.shake > 0) camPos.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), 0).multiplyScalar(S.shake * 0.5));
   camPos.y += cam.jolt;
   camera.position.copy(camPos);
-  let look = b.fall ? ballGroup.position.clone() : Wp(camX * 0.5 + b.x * 0.25, 0.2 + cam.jolt * 0.6, b.z + 9);
+  let look = b.fall ? ballGroup.position.clone() : Wp(camX * 0.5 + b.x * 0.25, 0.2 + cam.jolt * 0.6 + S.camLift * 0.7, b.z + 9);
   if (S.world === 'drop' && S.launched) {
     // in the air: ride along just above and behind the ball, looking down toward where it will land
     const by = ballGroup.position.y, gy = Wp(0, 0, S.landZ).y, k = clamp((by - gy) / 12, 0, 1);
@@ -2421,7 +2866,7 @@ function render() {
   const fov = 62 + clamp((b.speed - 24) * 0.45, 0, 16);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   sun.intensity = 0.85 - 0.5 * S.dark;
-  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); fxRender(dt); }
+  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); fxRender(dt); ghostRender(); bossRender(dt); }
   const earthOn = S.wid === 'golden' && window.EARTH && EARTH.ready();
   starGroup.visible = !earthOn;
   if (earthOn) {
@@ -2571,7 +3016,7 @@ const flash = (on) => $('flash').classList.toggle('on', on);
 const DROP_RUN = 120, DROP_CLEAR = 70;   // the finale starts 120 m before the edge, to ease off the speed; the last 140 m are clear
 const DROP_D = 32, DROP_VY = 9, DROP_G = 13;   // the Rhythm World is 32 m below the edge; the leap off the ramp
 function dropEdge() {
-  if (S.world !== 'run' || S.mighty || S.timed) return null;
+  if (S.world !== 'run' || S.mighty || S.timed || S.story || S.custom) return null;
   const w = curW();
   if (w) return S.level === w.levels ? S.levelZ + w.len : null;
   return isRhythmLevel(S.level + 1) ? S.levelZ + LEVEL_LEN : null;
@@ -2698,6 +3143,7 @@ function exitRhythm() {
 }
 // the end of a world: a reward the first time, and the next world can be bought
 function worldComplete() {
+  ghostSave();
   const w = curW(), first = !S.wDone.includes(S.wid);
   musicStop(true); hopClear();
   if (first) { S.wDone.push(S.wid); save('rb_wdone', JSON.stringify(S.wDone)); S.gems += w.reward; }
