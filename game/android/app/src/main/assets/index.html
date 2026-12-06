@@ -127,6 +127,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .btn.maker{background:linear-gradient(180deg,#b388ff,#7b2ff7);box-shadow:0 6px 0 #4a1a9a;font-size:21px;padding:11px 18px}
 #menu{gap:12px}
 .stTop{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:460px;gap:10px}
+.stScenes{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap;justify-content:center}.stScenes .btn.small{padding:6px 12px;font-size:16px}
 .stTop h1{font-size:30px}.stTop .btn.small{padding:6px 16px}
 #stStars{font-weight:900;font-size:16px;white-space:nowrap}
 #stList,#edGrid{flex:1;width:100%;max-width:460px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
@@ -157,6 +158,24 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 #bossBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 88px);width:min(70vw,320px);text-align:center;color:#fff;pointer-events:none;z-index:4;font:900 14px system-ui;text-shadow:0 2px 6px #000}
 #bossBar i{display:block;height:10px;margin-top:4px;border-radius:6px;background:#0008;overflow:hidden;border:1.5px solid #fff6}
 #bossBar u{display:block;height:100%;background:linear-gradient(90deg,#ff2e63,#ff9e00);transition:width .25s}
+#cine{position:fixed;inset:0;z-index:30;pointer-events:none}
+#cine .cbar{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:2}
+#cine .cbar.top{top:0}#cine .cbar.bot{bottom:0}
+#cineSay{position:absolute;left:6%;right:6%;bottom:14vh;text-align:center;color:#fff;opacity:0;transition:opacity .5s;text-shadow:0 2px 8px #000}
+#cineSay.show{opacity:1}
+#cineSay b{display:block;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:#ffd27a;margin-bottom:4px}
+#cineSay span{font-size:24px;font-style:italic}
+#cineEnd{position:absolute;left:0;right:0;top:calc(11vh + 60px);text-align:center;color:#fff;font-size:24px;line-height:1.5;opacity:0;transition:opacity 1.6s;text-shadow:0 2px 12px #000}
+#cineEnd.show{opacity:1}
+#cineEnd b{display:block;font-size:40px;letter-spacing:1px;color:#ffd27a}
+#cineEnd.lesson{font-size:20px;padding:14px 24px;background:linear-gradient(180deg,rgba(0,0,0,.6),rgba(0,0,0,.35) 80%,transparent);top:calc(11vh + 46px)}#cineEnd.lesson b{font-size:22px;margin-top:12px;letter-spacing:0}
+#cineFade{position:absolute;inset:0;background:#000;opacity:0}
+#cineGlow{position:absolute;inset:0;background:radial-gradient(circle at 50% 22%,#fffbe8 0,#ffe7a8 30%,rgba(255,210,122,.35) 60%,transparent 85%);opacity:0;pointer-events:none}
+#cineChoice{position:absolute;left:0;right:0;bottom:15vh;display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;transition:opacity .8s;pointer-events:none}
+#cineChoice.show{opacity:1;pointer-events:auto}
+#cineChoice button{width:78%;font:inherit;font-size:22px;font-weight:800;color:#fff;border:0;border-radius:18px;padding:14px 10px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+#chRace{background:linear-gradient(180deg,#ff9e00,#ff5e3a)}#chFollow{background:linear-gradient(180deg,#ffd27a,#c77dff)}
+#cineSkip{position:absolute;top:calc(11vh + 10px);right:12px;pointer-events:auto;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:14px;padding:6px 14px;font:inherit;font-size:15px}
 </style>
 </head>
 <body>
@@ -222,6 +241,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 </div>
 <div id="story" class="overlay hidden">
   <div class="stTop"><button class="btn small" id="stBack">←</button><h1>Story</h1><span id="stStars">⭐ 0/90</span></div>
+  <div class="stScenes"><button class="btn small" id="scIntro">🎬 Intro</button><button class="btn small" id="scRace">🏁 Ending</button><button class="btn small" id="scFollow">✨ Ending</button></div>
   <div id="stList"></div>
 </div>
 <div id="stDone" class="overlay hidden">
@@ -231,6 +251,15 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <p id="sdInfo"></p>
   <button class="btn" id="sdNext">Next ▶</button>
   <div class="menuRow"><button class="btn small" id="sdAgain">↻ Retry</button><button class="btn small" id="sdBack">🗺️ Map</button><button class="btn small" id="sdMenu">Menu</button></div>
+</div>
+<div id="cine" class="hidden">
+  <div class="cbar top"></div><div class="cbar bot"></div>
+  <div id="cineSay"><b id="cineWho"></b><span id="cineLine"></span></div>
+  <div id="cineEnd"></div>
+  <div id="cineGlow"></div>
+  <div id="cineChoice"><button id="chRace">🏁 Race her</button><button id="chFollow">✨ Follow her light</button></div>
+  <div id="cineFade"></div>
+  <button id="cineSkip">Skip ⏭</button>
 </div>
 <div id="editor" class="overlay hidden">
   <div class="stTop"><button class="btn small" id="edBack">←</button><h1>Level Maker</h1><span class="edSlots"><button data-slot="0">1</button><button data-slot="1">2</button><button data-slot="2">3</button></span></div>
@@ -1028,6 +1057,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Android back button (called by the app): pause, then back to the menu, then leave the game
 window.onBack = () => {
+  if (CINE.on) { if (CINE.sc && CINE.sc.choice) $('cineSkip').click(); else cineStop(); return 'stay'; }
   if (S.phase === 'play') { pause(); return 'stay'; }
   if (!$('settings').classList.contains('hidden')) { $('setClose').click(); return 'stay'; }
   if (!$('shop').classList.contains('hidden')) { closeShop(); return 'stay'; }
@@ -2084,7 +2114,10 @@ function openStory() {
   if (el) el.scrollIntoView({ block: 'center' });
 }
 function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
-$('openStory').onclick = openStory;
+$('openStory').onclick = () => { if (!load('rb_spark')) { ac(); cinePlay('start', openStory); } else openStory(); };
+$('scIntro').onclick = () => { ac(); cinePlay('start', openStory); };
+$('scRace').onclick = () => { ac(); cinePlay('race', openStory); };
+$('scFollow').onclick = () => { ac(); cinePlay('follow', openStory); };
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
 function storyBegin() {
@@ -2124,6 +2157,10 @@ function stageComplete() {
   $('sdStars').innerHTML = [0, 1, 2].map(k => k < stars ? '⭐' : '<i>⭐</i>').join('');
   $('sdInfo').innerHTML = info + `<br>You have ${S.bank} 💎`;
   $('stDone').classList.remove('hidden'); hud();
+  if (!S.custom && S.story.boss && S.story.c === CHAPTERS.length - 1) {
+    $('stDone').classList.add('hidden');
+    cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => { $('stDone').classList.remove('hidden'); });
+  }
 }
 $('sdNext').onclick = () => { if (S.custom) return openMaker(); playStage(S.story.idx + 1); };
 $('sdAgain').onclick = () => { $('stDone').classList.add('hidden'); start(); };
@@ -2362,6 +2399,726 @@ function xformRender(b) {
     } else m.rotation.x = 0;
   }
 }
+
+// ---------- story cinematics ----------
+// short scenes with the ball as a character: in them it gets eyes, brows, a mouth and floating hands.
+// A scene is a function of its own clock (the song's time when it has one), so it always lands on the music.
+const CINE = { on: false, t: 0, name: null, done: null, src: null, songs: {} };
+const sstep = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const mix = (a, b, x) => a + (b - a) * x;
+const mix3 = (a, b, x) => [mix(a[0], b[0], x), mix(a[1], b[1], x), mix(a[2], b[2], x)];
+// a camera path: keys [{t, p, l}], eased between neighbours, cut where two keys share a time
+function cinePath(keys, t) {
+  let i = 0; while (i < keys.length - 1 && keys[i + 1].t <= t) i++;
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
+  const x = b === a || b.t === a.t ? 0 : sstep(a.t, b.t, t);
+  return { p: mix3(a.p, b.p, x), l: mix3(a.l, b.l, x) };
+}
+function cineFace(color, hollow) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const mat = color === 'ball' ? ballMesh.material : new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.2, transparent: true });
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), mat); body.add(shell);
+  const lidM = color === 'ball' ? new THREE.MeshStandardMaterial({ color: 0x3b78e0, roughness: 0.4, side: THREE.DoubleSide }) : mat;
+  const lash = new THREE.MeshBasicMaterial({ color: hollow ? 0x000000 : 0x14101c });   // plain skin for the eyelids
+  const white = new THREE.MeshStandardMaterial({ color: hollow ? 0x9d8cff : 0xffffff, roughness: 0.25, emissive: hollow ? 0x6a50ff : 0xffffff, emissiveIntensity: hollow ? 1.2 : 0.18, transparent: true });
+  const black = new THREE.MeshBasicMaterial({ color: 0x111018 }), dark = new THREE.MeshStandardMaterial({ color: hollow ? 0x000000 : 0x2a1a12, roughness: 0.6 });
+  const eyes = [], pupils = [], brows = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(0.32 * s, 0.22, 0.86); e.rotation.y = 0.32 * s; body.add(e);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 16), white); ball.scale.set(0.9, 1.2, 0.55); e.add(ball);
+    const pu = new THREE.Group(); pu.position.z = 0.105; e.add(pu);
+    // eyelids: shells just outside the eyeball, cut by a plane that moves down to close them (see cineLids)
+    const shellOf = (k, m) => { const x = new THREE.Mesh(new THREE.SphereGeometry(0.25, 32, 24), m); x.scale.set(0.9 * k, 1.2 * k, 0.55 * k * 1.32); e.add(x); return x; };
+    const cut = () => new THREE.Plane(), mk = (m, planes) => { const c = m.clone(); c.clippingPlanes = planes; c.side = THREE.DoubleSide; return c; };
+    const pU = cut(), pL = cut(), pUb = cut(), pLb = cut();
+    shellOf(1.08, mk(lidM, [pU])); shellOf(1.08, mk(lidM, [pL]));
+    shellOf(1.1, mk(lash, [pU, pUb])); shellOf(1.1, mk(lash, [pL, pLb]));
+    e.userData.cuts = { pU, pL, pUb, pLb, s };
+    e.userData.lidAt = { up: 0.4, tilt: 0, low: 0.27 };
+    if (!hollow) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), black); p.scale.set(1, 1.15, 0.32); pu.add(p);
+      const hi = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hi.position.set(0.04, 0.05, 0.035); pu.add(hi);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.08), dark); br.position.set(0.32 * s, 0.62, 0.78); br.rotation.y = 0.3 * s; body.add(br);
+    eyes.push(e); pupils.push(pu); brows.push(br);
+  }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 6, 18, Math.PI), dark); mouth.position.set(0, -0.28, 0.95); body.add(mouth);
+  const glove = new THREE.MeshStandardMaterial({ color: hollow ? 0x15121f : 0xffffff, roughness: 0.45 });
+  const hands = [-1, 1].map(s => { const h = cineHand(glove, s); h.position.set(1.3 * s, -0.15, 0.2); g.add(h); return h; });
+  const armM = color === 'ball' ? new THREE.MeshStandardMaterial({ color: 0x3b78e0, roughness: 0.45 }) : mat;
+  const arms = [-1, 1].map(() => { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 1, 4, 10), armM), b = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 1, 4, 10), armM); g.add(a, b); return [a, b]; });
+  g.userData = { body, shell, eyes, pupils, brows, mouth, hands, white, arms };
+  return g;
+}
+// a gloved hand: fingers point along +y, the palm faces +z; curl 0 (open) … 1 (closed)
+function cineHand(m, s) {
+  const h = new THREE.Group(), segs = [];
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), m); palm.scale.set(1, 1.05, 0.55); h.add(palm);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.08, 14), m); cuff.position.y = -0.17; h.add(cuff);
+  const seg = (len, r) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), m);
+  [[-0.1, 0.12, 0.085], [-0.034, 0.145, 0.1], [0.034, 0.14, 0.095], [0.1, 0.115, 0.075]].forEach(([x, y, l]) => {
+    const a = new THREE.Group(); a.position.set(x * -s, y, 0); h.add(a);
+    const p1 = seg(l, 0.034); p1.position.y = l / 2 + 0.02; a.add(p1);
+    const b = new THREE.Group(); b.position.y = l + 0.04; a.add(b);
+    const p2 = seg(l * 0.8, 0.031); p2.position.y = l * 0.4 + 0.02; b.add(p2);
+    segs.push(a, b);
+  });
+  const th = new THREE.Group(); th.position.set(0.13 * -s, -0.02, 0.04); th.rotation.z = 0.9 * s; h.add(th);
+  const t1 = seg(0.08, 0.036); t1.position.y = 0.06; th.add(t1);
+  h.userData = { segs, th, curl: 0.3 };
+  cineCurl(h, 0.3);
+  return h;
+}
+function cineCurl(h, c) {
+  h.userData.curl = c;
+  h.userData.segs.forEach((g, i) => g.rotation.x = c * (i % 2 ? 1.25 : 0.95));
+  h.userData.th.rotation.x = c * 0.7;
+}
+// lay each arm from the shoulder to the wrist; the elbow bends out and down when the hand is close
+let _v, _up;
+function cineArms(g) {
+  const u = g.userData; if (!u.arms) return;
+  if (!_v) { _v = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()); _up = new THREE.Vector3(0, 1, 0); }
+  u.body.updateMatrix();
+  u.hands.forEach((h, k) => {
+    const s = k ? 1 : -1, sh = _v[0].set(s * 0.9, -0.12, 0.12).applyMatrix4(u.body.matrix);
+    const wr = _v[1].set(0, -0.2, 0).applyQuaternion(h.quaternion).add(h.position);
+    const d = _v[2].subVectors(wr, sh), len = d.length(), L = 0.62;
+    const pole = _v[3].set(s * 0.8, -1, -0.4).normalize(), dir = _v[4].copy(d).normalize();
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const bend = Math.sqrt(Math.max(0, L * L - (len / 2) ** 2));
+    const el = _v[5].copy(sh).addScaledVector(d, 0.5).addScaledVector(pole, bend);
+    [[sh, el, u.arms[k][0]], [el, wr, u.arms[k][1]]].forEach(([a, b, m]) => {
+      const v = new THREE.Vector3().subVectors(b, a), l = v.length();
+      m.position.copy(a).addScaledVector(v, 0.5); m.quaternion.setFromUnitVectors(_up, v.normalize()); m.scale.set(1, Math.max(0.05, l), 1);
+    });
+  });
+}
+const _n = [];
+function cineLids(g) {
+  if (!_n.length) for (let i = 0; i < 4; i++) _n.push(new THREE.Vector3());
+  g.updateMatrixWorld(true);
+  for (const e of g.userData.eyes) {
+    const c = e.userData.cuts, a = e.userData.lidAt, M = e.matrixWorld;
+    if (!c) continue;
+    // upper: keep what is above the edge; the edge leans forward a little so it curves over the eye
+    const nu = _n[0].set(Math.sin(a.tilt), Math.cos(a.tilt), 0).applyAxisAngle(_n[3].set(1, 0, 0), 0.25).normalize();
+    const pu = _n[1].copy(nu).multiplyScalar(a.up);
+    c.pU.setFromNormalAndCoplanarPoint(nu, pu).applyMatrix4(M);
+    c.pUb.setFromNormalAndCoplanarPoint(_n[2].copy(nu).negate(), pu.addScaledVector(nu, 0.028)).applyMatrix4(M);
+    // lower: keep what is below its edge
+    const nl = _n[0].set(0, -1, 0), pl = _n[1].set(0, -a.low, 0);
+    c.pL.setFromNormalAndCoplanarPoint(nl, pl).applyMatrix4(M);
+    c.pLb.setFromNormalAndCoplanarPoint(_n[2].set(0, 1, 0), pl.set(0, -a.low - 0.022, 0)).applyMatrix4(M);
+  }
+}
+// how a hand is held: 'rest' hangs relaxed, palm in; 'hold' points forward, palm in (cupping); 'up' is raised
+const HAND_Q = {};
+function cineHandAim(h, s, kind, k) {
+  const key = kind + s;
+  if (!HAND_Q[key]) {
+    const e = kind === 'hold' ? new THREE.Euler(Math.PI / 2, 0, -s * Math.PI / 2, 'ZXY') : kind === 'up' ? new THREE.Euler(-0.2, 0, -s * Math.PI / 2 + s * 0.3, 'ZXY') : new THREE.Euler(2.55, 0, -s * Math.PI / 2, 'ZXY');
+    HAND_Q[key] = new THREE.Quaternion().setFromEuler(e);
+  }
+  if (k >= 1) h.quaternion.copy(HAND_Q[key]); else h.quaternion.slerp(HAND_Q[key], k);
+}
+// one expression: brow (−1 angry … 0 … 1 sad), open (eye height), look (pupils), smile (−1 … 1)
+function cineBlink(t, every) { const ph = t % every; return ph < 0.55 ? 1 - 0.95 * Math.sin(Math.PI * ph / 0.55) : 1; }   // a slow blink, about half a second
+function cinePose(g, o) {
+  const u = g.userData, dt = CINE.dt || 1 / 30;
+  const want = { open: o.open == null ? 1 : o.open, wide: o.wide || 1, brow: o.brow || 0, browUp: o.browUp || 0, lx: (o.look || [0, 0])[0], ly: (o.look || [0, 0])[1], smile: o.smile == null ? 0.3 : o.smile, cheek: o.cheek || 0 };
+  if (!u.cur || CINE.snap) u.cur = Object.assign({}, want);
+  const c = u.cur, rate = { open: 5, wide: 3, brow: 2.6, browUp: 2.6, lx: 3.2, ly: 3.2, smile: 2.4, cheek: 2.4 };
+  for (const k in want) c[k] += (want[k] - c[k]) * (1 - Math.exp(-dt * rate[k]));
+  o = { open: c.open, wide: c.wide, brow: c.brow, browUp: c.browUp, look: [c.lx, c.ly], smile: c.smile, cheek: c.cheek };
+  const open = o.open == null ? 1 : o.open, sad = Math.max(0, o.brow || 0), mad = Math.max(0, -(o.brow || 0));
+  u.eyes.forEach((e, k) => {
+    const s = k ? 1 : -1; e.scale.setScalar(o.wide || 1);
+    // where the upper lid's edge sits (eye space: −0.33 closed … 0.36 wide open), how it tilts, and the lower lid's edge
+    const lowUp = (o.cheek || 0) * 0.12 + (o.smile > 0.5 ? (o.smile - 0.5) * 0.12 : 0);
+    e.userData.lidAt = { up: mix(-0.29, 0.25, clamp(open, 0, 1.15)) - sad * 0.05 - mad * 0.07, tilt: s * (sad * 0.32 - mad * 0.3), low: 0.27 - lowUp };
+  });
+  u.pupils.forEach(p => p.position.set((o.look || [0, 0])[0] * 0.09, (o.look || [0, 0])[1] * 0.1, 0.105));
+  const br = o.brow || 0;
+  u.brows.forEach((b, k) => { const s = k ? 1 : -1; b.rotation.z = -s * br * 0.45; b.position.y = 0.62 + (o.browUp || 0) * 0.12 - Math.abs(br) * 0.02; });
+  const sm = o.smile == null ? 0.3 : o.smile;
+  u.mouth.rotation.z = sm >= 0 ? Math.PI : 0; u.mouth.scale.set(0.6 + Math.abs(sm) * 0.6, 0.35 + Math.abs(sm) * 0.8, 1);
+  u.mouth.position.y = sm >= 0 ? -0.24 : -0.36;
+}
+function cineFaceTo(g, x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z); }
+function cineSpark() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb340, emissiveIntensity: 2, roughness: 0.15, metalness: 0.1 });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), m); gem.scale.y = 1.45; g.add(gem);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.scale.setScalar(2.4); g.add(glow);
+  const light = new THREE.PointLight(0xffc06a, 1.5, 6, 1.8); g.add(light);
+  g.userData = { gem, glow, light, m };
+  return g;
+}
+function cineSparkLit(s, k) {   // 0: out (a grey stone), 1: full light
+  const u = s.userData;
+  u.m.emissiveIntensity = 2.2 * k; u.m.color.setRGB(mix(0.45, 1, k), mix(0.43, 0.82, k), mix(0.48, 0.48, k));
+  u.glow.material.opacity = 0.85 * k; u.glow.scale.setScalar(0.6 + 1.8 * k); u.light.intensity = 1.5 * k;
+}
+function cineInit() {
+  if (CINE.scene) return;
+  renderer.localClippingEnabled = true;
+  CINE.glowTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+  const sc = CINE.scene = new THREE.Scene();
+  sc.background = new THREE.Color(0x05040f); sc.fog = new THREE.Fog(0x05040f, 18, 70);
+  CINE.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
+  CINE.hemi = new THREE.HemisphereLight(0x8a7cff, 0x120a24, 0.55); sc.add(CINE.hemi);
+  CINE.moon = new THREE.DirectionalLight(0xbfd0ff, 0.55); CINE.moon.position.set(6, 10, 4); sc.add(CINE.moon);
+  // the end of the Star Road: a floating island in space
+  const ground = new THREE.Mesh(new THREE.CylinderGeometry(11, 7, 2.4, 48, 1), new THREE.MeshStandardMaterial({ color: 0x1c1338, roughness: 0.95 }));
+  const space = new THREE.Group(); sc.add(space); CINE.sets = { space };
+  ground.position.y = -1.2; space.add(ground);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(11, 0.06, 6, 96), new THREE.MeshBasicMaterial({ color: 0x6a4cff })); rim.rotation.x = Math.PI / 2; space.add(rim);
+  const rockM = new THREE.MeshStandardMaterial({ color: 0x241a45, roughness: 1, flatShading: true });
+  for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.4, 1.6), 0), rockM), a = rand(0, 6.28), d = rand(15, 30); r.position.set(Math.cos(a) * d, rand(-6, 6), Math.sin(a) * d); r.rotation.set(rand(0, 3), rand(0, 3), 0); space.add(r); }
+  cineVillage(sc); cineRaceSet(sc);
+  const pos = [], n = 1400;
+  for (let i = 0; i < n; i++) { const v = new THREE.Vector3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(90, 140)); pos.push(v.x, v.y, v.z); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  CINE.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.7, map: CINE.glowTex, transparent: true, depthWrite: false, color: 0xdfe6ff, fog: false })); sc.add(CINE.stars);
+  for (const [c, x, y, z, s] of [[0x6a2cff, -40, 25, -90, 90], [0xff3d9a, 50, 10, -100, 70], [0x2c7dff, 10, 45, -110, 80]]) {
+    const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: c, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    neb.position.set(x, y, z); neb.scale.setScalar(s); sc.add(neb);
+  }
+  CINE.hero = cineFace('ball'); sc.add(CINE.hero);
+  { const u = CINE.hero.userData; u.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); u.aura.scale.setScalar(3.2); CINE.hero.add(u.aura);
+    u.auraL = new THREE.PointLight(0xffc06a, 0, 7, 1.6); u.auraL.position.set(0, 0.5, 1.6); CINE.hero.add(u.auraL); }
+  CINE.shadow = cineFace(0x0b0912, true); sc.add(CINE.shadow);
+  CINE.shadow.userData.shell.material.emissive.setHex(0x2a1650); CINE.shadow.userData.shell.material.emissiveIntensity = 0.6;
+  CINE.spark = cineSpark(); sc.add(CINE.spark);
+  CINE.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  CINE.star.position.set(3, 22, -60); sc.add(CINE.star);
+  CINE.bits = [];
+}
+function cineVillage(sc) {
+  const v = new THREE.Group(); sc.add(v); CINE.sets.village = v;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ color: 0x241650, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; v.add(ground);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 70), new THREE.MeshStandardMaterial({ color: 0x3b2c6e, roughness: 0.8 }));
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, -33); v.add(road);
+  const postM = new THREE.MeshStandardMaterial({ color: 0x1a1230, roughness: 0.6 });
+  CINE.lamps = [];
+  for (let i = 0; i < 16; i++) for (const s of [-1, 1]) {
+    const z = -3 - i * 4, post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.8, 6), postM); post.position.set(s * 1.7, 0.9, z); v.add(post);
+    const bm = new THREE.MeshStandardMaterial({ color: 0x4a3a20, emissive: 0xffc15e, emissiveIntensity: 0 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), bm); bulb.position.set(s * 1.7, 1.9, z); v.add(bulb);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffb84d, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.copy(bulb.position); glow.scale.setScalar(1.8); v.add(glow);
+    CINE.lamps.push({ z, bm, glow });
+  }
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x3a2a66, roughness: 0.9 }), roofM = new THREE.MeshStandardMaterial({ color: 0x6a2c70, roughness: 0.8 });
+  const winM = new THREE.MeshBasicMaterial({ color: 0xffcf7a });
+  for (const [x, z, sz] of [[-5, 1, 1.4], [5.5, -1, 1.6], [-6.5, -8, 1.2], [6, -10, 1.3], [-5.5, -18, 1.5], [6.5, -22, 1.1], [-7, 6, 1.6], [7.5, 5, 1.3]]) {
+    const h = new THREE.Group(); h.position.set(x, 0, z); h.rotation.y = x > 0 ? -0.4 : 0.4; v.add(h);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2 * sz, 1.6 * sz, 1.8 * sz), wallM); body.position.y = 0.8 * sz; h.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7 * sz, 1.2 * sz, 4), roofM); roof.position.y = 2.2 * sz; roof.rotation.y = Math.PI / 4; h.add(roof);
+    for (const wx of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4 * sz, 0.45 * sz), winM); w.position.set(wx * sz, 0.9 * sz, 0.91 * sz); h.add(w); }
+  }
+  const hillM = new THREE.MeshStandardMaterial({ color: 0x1a1038, roughness: 1 });
+  for (const [x, z, r] of [[-14, -38, 6], [16, -45, 8], [-30, -60, 12], [4, -75, 10], [30, -30, 9]]) { const h = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12), hillM); h.position.set(x, -r * 0.55, z); h.scale.y = 0.7; v.add(h); }
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xe8e4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  moon.position.set(-25, 40, -90); moon.scale.setScalar(16); v.add(moon);
+}
+// small particles: the Shadow's silver dust, tears
+function cineBit(x, y, z, col, vx, vy, vz, life, size, grav) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.position.set(x, y, z); s.scale.setScalar(size); CINE.scene.add(s);
+  CINE.bits.push({ s, v: [vx, vy, vz], life, max: life, grav });
+}
+function cineBits(dt) {
+  for (let i = CINE.bits.length - 1; i >= 0; i--) {
+    const b = CINE.bits[i]; b.life -= dt; b.v[1] -= b.grav * dt;
+    b.s.position.x += b.v[0] * dt; b.s.position.y += b.v[1] * dt; b.s.position.z += b.v[2] * dt;
+    b.s.material.opacity = clamp(b.life / b.max, 0, 1);
+    if (b.life <= 0 || b.s.position.y < 0.02) { CINE.scene.remove(b.s); b.s.material.dispose(); CINE.bits.splice(i, 1); }
+  }
+}
+function cineSay(who, line) {
+  const k = who + '|' + line; if (CINE.said === k) return; CINE.said = k;
+  $('cineWho').textContent = who; $('cineLine').textContent = line; $('cineSay').classList.toggle('show', !!line);
+}
+
+// ---- the last scene: the Shadow lets go, and Spark goes out in the ball's hands (music: 44 s) ----
+const SPARK_AT = [3, 0.32, -1.2], HERO_END = [3, 1, 0.75];
+const CINE_END = {
+  len: 43.5, song: 'end', set: 'space', title: 'Some lights never go out.<br>They just move higher.',
+  cam: [
+    { t: 0, p: [3.4, 2.6, 9.5], l: [-0.3, 1.1, -3] }, { t: 4.2, p: [2.8, 2.2, 7.6], l: [-0.3, 1.1, -3] },
+    { t: 4.2, p: [4.8, 1.5, -6.5], l: [1.5, 1, 1.5] }, { t: 10, p: [4.2, 1.4, -6], l: [3, 0.9, 0.2] },
+    { t: 10, p: [3.9, 1.6, -5.2], l: [3, 0.95, 0.1] }, { t: 25, p: [3.6, 1.4, -4.6], l: [3, 0.95, 0.2] },
+    { t: 34, p: [3.25, 1.25, -3.6], l: [3, 0.95, 0.3] }, { t: 36, p: [5.2, 3.2, -8], l: [3, 0.9, 0.4] },
+    { t: 36, p: [3.4, 1.6, 9], l: [3, 7, -40] }, { t: 39, p: [3.3, 1.5, 8.2], l: [3, 8, -40] },
+    { t: 39, p: [3.5, 1.4, -4.6], l: [3, 1.2, 0.6] }, { t: 43.5, p: [3.4, 1.4, -4.2], l: [3, 1.2, 0.6] } ],
+  play(t, dt) {
+    const H = CINE.hero, Sh = CINE.shadow, Sp = CINE.spark, u = H.userData;
+    // the Shadow: its eyes turn warm, it says thank you and drifts away as silver dust
+    const dis = sstep(1.8, 5.2, t);
+    Sh.visible = dis < 0.99; Sh.position.set(0, 1 + dis * 0.6, -3); cineFaceTo(Sh, 0, 3);
+    Sh.scale.setScalar(1 - dis * 0.75);
+    Sh.userData.shell.material.opacity = 1 - dis; Sh.userData.white.opacity = 1 - dis * 0.8;
+    Sh.userData.white.emissive.setHex(t > 1.2 ? 0xffb347 : 0x6a50ff); Sh.userData.white.color.setHex(t > 1.2 ? 0xffe1a8 : 0x9d8cff);
+    Sh.userData.hands.forEach((h, k) => { h.material.transparent = true; h.material.opacity = 1 - dis; });
+    cinePose(Sh, { open: 1, brow: 0.6 * sstep(1, 2, t), smile: sstep(1.5, 2.5, t) * 0.5 });
+    if (t > 1.6 && t < 5.4 && Math.random() < dt * 40) cineBit(rand(-1, 1), rand(0.4, 2.2), -3 + rand(-0.8, 0.8), 0xd8d4ff, rand(-0.3, 0.3), rand(0.8, 1.8), rand(-0.3, 0.3), 2.4, rand(0.12, 0.3), -0.2);
+    // the ball: watches it go, turns, sees Spark on the ground and runs to it
+    const run = sstep(6, 9.6, t), hp = mix3([0, 1, 3], HERO_END, run);
+    const kneel = sstep(10, 12, t) * 0.12 + sstep(34, 36, t) * 0.08;
+    H.position.set(hp[0], hp[1] + Math.abs(Math.sin(t * 9)) * 0.35 * (run > 0 && run < 1 ? 1 : 0) - kneel, hp[2]);
+    if (t < 4.4) cineFaceTo(H, 0, -3);
+    else { const dx = SPARK_AT[0] - H.position.x, dz = SPARK_AT[2] - H.position.z; const want = Math.atan2(dx, dz), from = Math.atan2(-H.position.x, -3 - H.position.z); H.rotation.y = mix(from, want, sstep(4.4, 5.4, t)); }
+    u.body.rotation.x = -0.15 * sstep(10, 12, t) + 0.12 * sstep(34, 35, t) - 0.32 * sstep(36.5, 38, t) * (t < 39 ? 1 : 0) - 0.22 * (t >= 39 ? 1 : 0);
+    // hands: hang, reach down for Spark, lift it, cup it, hold it to the chest
+    const hold = sstep(11, 13, t), hug = sstep(34, 35.5, t);
+    const spk = mix3(SPARK_AT, [3, 0.55, -0.45], sstep(11.5, 13.5, t));
+    const spk2 = mix3(spk, [3, 0.5, -0.22], hug);
+    Sp.position.set(spk2[0], spk2[1] + (hold < 1 ? 0 : Math.sin(t * 2) * 0.02), spk2[2]);
+    Sp.rotation.y = t * (t < 34 ? 0.8 : 0.05); Sp.rotation.z = t < 11.5 ? 1.2 : mix(1.2, 0, sstep(11.5, 13, t));
+    const cup = sstep(19, 21, t) * 0.12;
+    u.hands.forEach((h, k) => {
+      const s = k ? 1 : -1, rest = [1.3 * s, -0.15 + Math.sin(t * 3 + k) * 0.05, 0.2];
+      // the hands are on the ball's group; the spark's place in the ball's own space
+      H.updateMatrixWorld(true); const local = H.worldToLocal(new THREE.Vector3(Sp.position.x + s * (0.36 - cup - hug * 0.08), Sp.position.y - 0.08, Sp.position.z + 0.05));
+      const swing = run > 0 && run < 1 ? Math.sin(t * 9 + k * 3) * 0.4 : 0;
+      h.position.set(mix(rest[0], local.x, hold), mix(rest[1], local.y, hold), mix(rest[2] + swing, local.z, hold));
+    });
+    // Spark: barely alive, a flicker while warmed, one last glow while it speaks, then out
+    let lit = 0.3 + 0.1 * Math.sin(t * 11) * Math.sin(t * 3.3);
+    lit += sstep(19, 22, t) * 0.1 * (1 - sstep(24, 25, t));
+    lit = mix(lit, 0.95, sstep(25.5, 27.5, t)); lit = mix(lit, 0, sstep(32.5, 34.2, t));
+    cineSparkLit(Sp, clamp(lit, 0, 1));
+    // faces
+    let face;
+    if (t < 4.4) face = { open: 1, brow: 0.35, look: [0, 0.1], smile: -0.1 };
+    else if (t < 10) face = { open: 1.1, wide: 1.15, brow: 0.5, browUp: 0.6, look: [0, -0.5], smile: -0.5 };
+    else if (t < 25) face = { open: 0.9, brow: 0.8, look: [0, -0.8], smile: -0.4 };
+    else if (t < 33.5) face = { open: 1, brow: 0.55, browUp: 0.3, look: [0, -0.6], smile: mix(-0.3, 0.25, sstep(26, 28, t)) * (1 - sstep(32, 33.5, t)) };
+    else if (t < 36.5) face = { open: mix(1, 0.05, sstep(34, 35, t)), brow: 1, browUp: 0.5, smile: -0.8, cheek: 0.6 };
+    else face = { open: mix(0.05, 0.8, sstep(37, 38.5, t)), brow: mix(1, 0.55, sstep(39, 41, t)), browUp: 0.3, look: [0, 0.9], smile: mix(-0.6, 0.15, sstep(39.5, 41.5, t)), cheek: 0.2 };
+    if (t > 4.4 && t < 33) face.open *= cineBlink(t, 4.6);   // a blink now and then
+    cinePose(H, face);
+    // tears
+    if (t > 34.5 && t < 39.5 && Math.random() < dt * 10) {
+      const e = u.eyes[Math.random() < 0.5 ? 0 : 1], w = e.getWorldPosition(new THREE.Vector3());
+      cineBit(w.x, w.y - 0.15, w.z, 0x9fd8ff, rand(-0.2, 0.2), -0.2, rand(-0.25, 0.05), 1.4, 0.26, 6);
+    }
+    if (t > 22 && t < 24 && Math.random() < dt * 4) {   // a single tear before the end
+      const w = u.eyes[1].getWorldPosition(new THREE.Vector3()); cineBit(w.x, w.y - 0.15, w.z, 0x9fd8ff, 0, -0.2, -0.1, 1.4, 0.24, 6);
+    }
+    // the world goes dark when Spark goes out; then one new star
+    const dark = sstep(33.5, 35.5, t);
+    CINE.hemi.intensity = mix(0.55, 0.16, dark); CINE.moon.intensity = mix(0.55, 0.12, dark);
+    CINE.stars.material.opacity = mix(1, 0.35, dark);
+    const st = sstep(36.3, 37.8, t); CINE.star.material.opacity = st; CINE.star.scale.setScalar(st * (11 + Math.sin(t * 4) * 1.2));
+    if (t > 39) { CINE.hemi.intensity = mix(0.16, 0.3, sstep(39, 41, t)); }
+    // words
+    if (t > 2 && t < 4.4) cineSay('The Shadow', 'Thank you…');
+    else if (t > 16.5 && t < 19.5) cineSay('Ball', '…Spark?');
+    else if (t > 27.2 && t < 30.4) cineSay('Spark', 'Every stage you rolled…');
+    else if (t > 30.4 && t < 33.6) cineSay('Spark', '…was my light.');
+    else cineSay('', '');
+    $('cineEnd').classList.toggle('show', t > 39.2);
+    $('cineFade').style.opacity = sstep(42, 43.4, t);
+  }
+};
+// ---- the first scene: a strong light wakes the ball; it is Spark, a fallen star. They talk, and she asks:
+// race me, or follow my light? (music: Kara Sevda, 57 s; the choice waits at the end) ----
+const CINE_START = {
+  len: 55, song: 'start', set: 'village', choice: true,
+  cam: [
+    { t: 0, p: [1.5, 3.2, 8.5], l: [0, 1, 0] }, { t: 5, p: [0.6, 1.8, 5.8], l: [0, 1.1, 0] },
+    { t: 5, p: [0.3, 1.4, 4.5], l: [0, 1.1, 0] }, { t: 8, p: [0.2, 1.35, 4.2], l: [0, 1.1, 0] },
+    { t: 8, p: [1.1, 0.5, 6.2], l: [0, 2.4, 0] }, { t: 11, p: [1, 0.55, 5.8], l: [0.2, 2.2, 0] },
+    { t: 11, p: [1.6, 1.8, 6.2], l: [0.4, 1.5, 0] }, { t: 25.8, p: [-1.3, 1.75, 5.6], l: [0.3, 1.45, 0] },
+    { t: 25.8, p: [0.2, 1.35, 4.3], l: [0, 1.1, 0] }, { t: 28.4, p: [0.15, 1.35, 4.1], l: [0, 1.1, 0] },
+    { t: 28.4, p: [-1.3, 1.75, 5.6], l: [0.3, 1.45, 0] }, { t: 36, p: [1.6, 1.6, 5.2], l: [0.3, 1.4, 0] },
+    { t: 36, p: [0.2, 1.35, 4.3], l: [0, 1.1, 0] }, { t: 38.3, p: [0.15, 1.35, 4.1], l: [0, 1.1, 0] },
+    { t: 38.3, p: [1.7, 1.85, 4.9], l: [0.6, 1.6, 0.6] }, { t: 41, p: [1.6, 1.8, 4.6], l: [0.6, 1.6, 0.6] },
+    { t: 41, p: [0, 2.2, 7.2], l: [0.3, 1.4, 0] }, { t: 46.5, p: [0.5, 1.9, 5.8], l: [0.3, 1.4, 0] },
+    { t: 46.5, p: [0, 3, 9], l: [0, 1.4, -6] }, { t: 55, p: [0, 5.2, 12.5], l: [0, 1.2, -14] } ],
+  play(t, dt) {
+    const H = CINE.hero, Sh = CINE.shadow, Sp = CINE.spark, u = H.userData;
+    Sh.visible = false;
+    H.position.set(0, 1, 0);
+    u.body.scale.set(1, 1 + (t < 8 ? Math.sin(t * 2.2) * 0.022 : 0), 1);
+    // turns its face away from the light, then back
+    H.rotation.y = 0.45 * sstep(5, 6.2, t) * (1 - sstep(8, 9.5, t));
+    u.body.rotation.x = t < 8 ? 0.12 : -0.18 * sstep(8, 10, t) * (1 - sstep(12, 14, t)) + (t > 44.3 && t < 45.6 ? Math.sin((t - 44.3) * 7) * 0.1 : 0);
+    // Spark: a light high above, then a small star coming down to the ball
+    let sp;
+    if (t < 8) sp = [0, 4.6, 0.3];
+    else if (t < 11) sp = [Math.sin(t * 1.4) * 0.3, 3.3, 0.4];
+    else if (t < 41) {
+      const k = sstep(11, 14, t); sp = mix3([0, 3.3, 0.4], [0.85, 1.9, 0.9], k);
+      sp[1] += Math.sin(t * 2.2) * 0.07 + (t > 28.7 && t < 30.4 ? Math.abs(Math.sin((t - 28.7) * 9)) * 0.18 : 0) - sstep(33.6, 35, t) * 0.35 * (1 - sstep(37, 39, t));
+    } else if (t < 46.8) { const a = (t - 41) / 5.8 * Math.PI * 2; sp = [Math.sin(a) * 1.7, 1.9 + Math.sin(a * 2) * 0.2, Math.cos(a) * 1.7]; }
+    else sp = [0.85, 1.95 + Math.sin(t * 2.6) * 0.08, 0.9];
+    Sp.position.set(...sp); Sp.rotation.y = t * 1.4; Sp.visible = true; Sp.scale.setScalar(1);
+    let lit = t < 8 ? mix(0.5, 1.6, sstep(1.5, 6, t)) : t < 14 ? mix(1.6, 1, sstep(8, 14, t)) : 1;
+    if (t > 33.6 && t < 39) lit = 0.75 + 0.2 * Math.sin(t * 13) * Math.sin(t * 4.3);
+    cineSparkLit(Sp, lit); Sp.userData.glow.scale.setScalar(t < 11 ? 2 + 4 * sstep(1.5, 6, t) * (1 - sstep(8, 11, t)) : 2.4);
+    // the light floods the screen while the ball sleeps
+    $('cineGlow').style.opacity = 0.85 * sstep(2, 6, t) * (1 - sstep(7.5, 10, t));
+    // hands: asleep under it; one comes up against the light; then talking
+    u.hands.forEach((h, k) => {
+      const s = k ? 1 : -1, sleep = 1 - sstep(8, 9.5, t), shield = k && t > 5.2 && t < 9.5 ? sstep(5.2, 6, t) * (1 - sstep(8.5, 9.5, t)) : 0;
+      let p = [s * mix(1.3, 1.05, sleep), mix(-0.15 + Math.sin(t * 1.6 + k) * 0.04, -0.75, sleep), mix(0.2, 0.35, sleep)];
+      p = mix3(p, [0.35, 0.75, 1.15], shield);
+      if (k && t > 44.3 && t < 46.8) p = mix3(p, [0.9, 0.1, 0.9], sstep(44.3, 45, t) * (1 - sstep(46, 46.8, t)));   // a hand to its chest: "I'll come"
+      if (t > 46.8) p = [s * 1.15, 0.45 + Math.sin(t * 2 + k) * 0.05, 0.35];
+      h.position.set(...p);
+      h.userData.kind = shield > 0.4 ? 'up' : t > 46.8 ? 'up' : 'rest'; h.userData.curlT = shield > 0.4 ? 0.1 : t > 46.8 ? 0.15 : t < 8 ? 0.6 : 0.35;
+    });
+    // faces
+    let face;
+    if (t < 5) face = { open: 0, brow: 0.1, smile: 0.2 };
+    else if (t < 8) face = { open: 0, brow: -0.45, smile: -0.3, cheek: 0.9 };
+    else if (t < 11) face = { open: 0.45 * sstep(8.4, 10, t), brow: 0.3, smile: -0.1, look: [0, 0.9], cheek: 0.3 };
+    else if (t < 16.5) face = { open: 1.05, wide: 1.1, brow: 0.4, browUp: 0.6, look: [0.5, 0.6], smile: -0.1 };
+    else if (t < 25.8) face = { open: 1, brow: 0.2, browUp: 0.3, look: [0.6, 0.45], smile: 0 };
+    else if (t < 28.6) face = { open: 0.8, brow: 0.7, look: [0, -0.6], smile: -0.3 };
+    else if (t < 31.2) face = { open: 0.75, brow: 0.1, look: [0.5, 0.2], smile: 0.45, cheek: 0.4 };
+    else if (t < 38.2) face = { open: 1, brow: 0.6, browUp: 0.5, look: [0.6, 0.4], smile: -0.2 };
+    else if (t < 41) face = { open: 0.8, brow: 0.85, browUp: 0.3, look: [0.6, 0.4], smile: -0.35 };
+    else if (t < 44.3) face = { open: 0.85, brow: 0.2, look: [-0.6, 0.2], smile: -0.05 };
+    else if (t < 46.8) face = { open: 0.85, brow: -0.3, smile: 0.6, look: [0.5, 0.4] };
+    else face = { open: 0.9, wide: 1.05, brow: -0.1, browUp: 0.3, smile: 0.9, cheek: 0.5, look: [0.5, 0.4] };
+    if (t > 11) face.open *= cineBlink(t, 4.8);
+    cinePose(H, face);
+    // "follow my light": the road's lamps light up one by one
+    for (const L of CINE.lamps) { const at = 47.5 + ((-L.z - 3) / 55) * 3; const on = t > at ? sstep(0, 0.5, t - at) : 0; L.bm.emissiveIntensity = 1.6 * on; L.glow.material.opacity = 0.85 * on; }
+    CINE.hemi.intensity = t < 8 ? 0.35 : 0.5; CINE.moon.intensity = 0.4; CINE.stars.material.opacity = 1; CINE.star.material.opacity = 0;
+    const L = [[13.5, 16.3, 'Spark', "Shh… don't be scared. It's only me."], [16.6, 18.7, 'Ball', '…Who are you?'],
+      [19, 22, 'Spark', 'I fell from up there. A long, long time ago.'], [22.4, 25.4, 'Spark', 'I have been watching you sleep. You looked so lonely.'],
+      [25.8, 28.4, 'Ball', "I'm not lonely. I'm just… alone."], [28.7, 31, 'Spark', "That's the same thing, silly."],
+      [31.4, 33.6, 'Spark', 'Every night I try to fly back home…'], [33.8, 36, 'Spark', '…and every night I fall a little lower.'],
+      [36.3, 38.1, 'Ball', 'Does it hurt?'], [38.3, 40.7, 'Spark', 'Only when I stop moving.'],
+      [41, 44, 'Spark', "There's a road to the sky. I can't make it alone… but maybe with you."], [44.3, 46.5, 'Ball', "…Okay. I'll come."],
+      [46.8, 49.8, 'Spark', "Then let's make it fun! Race me… or follow my light?"]];
+    const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
+    $('cineChoice').classList.toggle('show', t > 50);
+    $('cineFade').style.opacity = 1 - sstep(0, 2.5, t);
+  }
+};
+// ---- the ending for "Race her": side by side to the finish; Spark gives the ball her light so it wins,
+// and goes out just short of the line (music: Uyan Ne Olur, 89 s) ----
+function cineRaceSet(sc) {
+  const r = new THREE.Group(); sc.add(r); CINE.sets.race = r;
+  const road = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.3, 760), new THREE.MeshStandardMaterial({ color: 0x1a1236, roughness: 0.7, metalness: 0.2 }));
+  road.position.set(0, -0.15, -360); r.add(road);
+  const edgeM = new THREE.MeshBasicMaterial({ color: 0x6a4cff });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 760), edgeM); e.position.set(s * 2.2, 0.03, -360); r.add(e); }
+  const stripeM = new THREE.MeshBasicMaterial({ color: 0x3a2c8a });
+  for (let z = 10; z > -740; z -= 6) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 0.18), stripeM); st.rotation.x = -Math.PI / 2; st.position.set(0, 0.011, z); r.add(st); }
+  for (let i = 0; i < 260; i++) {
+    const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: [0x9fd8ff, 0xc77dff, 0xffd27a][i % 3], transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const s = Math.random() < 0.5 ? -1 : 1; d.position.set(s * rand(3, 14), rand(-3, 6), rand(-720, 10)); d.scale.setScalar(rand(0.15, 0.4)); r.add(d);
+  }
+  // the finish gate
+  const gate = CINE.gate = new THREE.Group(); r.add(gate);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa630, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.3 });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 4.4, 10), gold); p.position.set(s * 2.5, 2.2, 0); gate.add(p); }
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.16, 8, 32, Math.PI), gold); arch.position.y = 4.4; gate.add(arch);
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.7), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: canvasTex(256, 40, (g, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 5; y++) { g.fillStyle = (x + y) % 2 ? '#fff' : '#111'; g.fillRect(x * 8, y * 8, 8, 8); } }) }));
+  banner.position.y = 3.9; gate.add(banner);
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.5), banner.material); line.rotation.x = -Math.PI / 2; line.position.y = 0.015; gate.add(line);
+  const gg = CINE.gateGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  gg.position.y = 2.6; gg.scale.setScalar(9); gate.add(gg);
+}
+// both racers' distance down the road, worked out once from their speeds
+const RACE = { dt: 1 / 60 };
+function raceInit() {
+  if (RACE.H) return;
+  const vh = t => t < 22 ? 12 : t < 31 ? mix(12, 16, sstep(22, 26, t)) : mix(16, 0, sstep(31, 36, t));
+  const vs = t => t < 15 ? 12 + 1.4 * Math.cos(t * 0.8) : t < 22 ? 12 : t < 25 ? mix(12, 16, sstep(22, 24, t)) : mix(16, 0, sstep(25, 33, t));
+  RACE.H = [0]; RACE.S = [0.5];
+  for (let i = 1; i <= 95 * 60; i++) { const t = i * RACE.dt; RACE.H.push(RACE.H[i - 1] + vh(t) * RACE.dt); RACE.S.push(RACE.S[i - 1] + vs(t) * RACE.dt); }
+  RACE.at = (a, t) => a[clamp(Math.round(t / RACE.dt), 0, a.length - 1)];
+  RACE.G = RACE.at(RACE.H, 31); RACE.Send = RACE.at(RACE.S, 34); RACE.Hstop = RACE.at(RACE.H, 37);
+}
+const CINE_RACE = {
+  len: 86, song: 'farewell', set: 'race', lesson: true, title: 'Some people give you their light<br>so you can finish the race.<br><b>Thank them while they are still beside you.</b>',
+  play(t, dt) {
+    raceInit();
+    const H = CINE.hero, Sp = CINE.spark, u = H.userData, at = RACE.at;
+    CINE.shadow.visible = false; CINE.gate.position.z = -RACE.G;
+    // where the ball is: racing, stopping past the line, turning, rushing back to Spark
+    const back = sstep(41.5, 45.5, t);
+    const hc = t < 41.5 ? at(RACE.H, t) : mix(RACE.Hstop, RACE.Send + 1.15, back);
+    const rolling = (t < 36) || (t > 41.5 && t < 45.5);
+    const kneel = sstep(46, 48, t) * 0.12;
+    const hx = t < 36 ? -0.85 : mix(-0.85, 0, sstep(41.5, 45, t));
+    H.position.set(hx, 1 - kneel, -hc);
+    H.rotation.y = t < 37.6 ? Math.PI : mix(Math.PI, 0, sstep(37.6, 38.8, t));
+    u.body.rotation.x = -0.07 * (rolling ? 1 : 0) - 0.14 * sstep(46, 48, t) + 0.12 * sstep(74, 75, t) - 0.2 * sstep(80.5, 82, t);
+    // Spark: beside the ball, teasing ahead; flickering; she flies in close to give her light, then falls behind
+    let sp;
+    if (t < 34) {
+      const sc = at(RACE.S, t), touch = sstep(22.5, 24, t) * (1 - sstep(26.5, 28, t));
+      sp = [mix(0.9, -0.15, touch), mix(1.55, 1.2, touch) + Math.sin(t * 3) * 0.1 - sstep(29, 34, t) * 1.25, -sc];
+    } else sp = [0.3, 0.3, -RACE.Send];
+    const lift = sstep(47, 49.5, t), hug = sstep(74, 75.5, t);
+    const hold = [H.position.x, 0.55, H.position.z + 1.2], chest = [H.position.x, 0.5, H.position.z + 0.97];
+    sp = mix3(mix3(sp, hold, lift), chest, hug);
+    Sp.position.set(...sp); Sp.rotation.y = t * (t < 34 ? 2.2 : t < 74 ? 0.6 : 0.05); Sp.rotation.z = t > 34 && t < 47.5 ? 1.2 : 0;
+    let lit = t < 15 ? 1 : t < 22 ? 0.75 + 0.2 * Math.sin(t * 13) * Math.sin(t * 5.1) : mix(0.8, 0.22, sstep(23, 28, t));
+    if (t > 28) lit = 0.22 + 0.06 * Math.sin(t * 9) * Math.sin(t * 2.7);
+    lit = mix(lit, 0.75, sstep(63, 65, t)); lit = mix(lit, 0, sstep(72.6, 74.6, t));
+    cineSparkLit(Sp, clamp(lit, 0, 1));
+    // her light going into the ball, and the glow it keeps
+    const aura = sstep(23, 28.5, t) * (t > 34 ? 0.8 : 1) * (1 + 0.15 * Math.sin(t * 3));
+    u.aura.material.opacity = 0.95 * aura; u.aura.scale.setScalar(3.4 + aura * 1.4); u.auraL.intensity = 2 * aura;
+    if (t > 23 && t < 28.5 && Math.random() < dt * 60) {
+      const k = Math.random(); cineBit(mix(Sp.position.x, H.position.x, k), mix(Sp.position.y, H.position.y, k) + rand(-0.2, 0.2), mix(Sp.position.z, H.position.z, k), 0xffd27a, (H.position.x - Sp.position.x) * 2, 0.2, -12, 0.35, rand(0.12, 0.25), 0);
+    }
+    // trails while racing, and the burst at the line
+    if (t < 31 && Math.random() < dt * 30) cineBit(H.position.x + rand(-0.4, 0.4), 0.3, H.position.z + 0.8, 0x9fd8ff, 0, 0.3, 0, 0.5, 0.18, 0);
+    if (t < 30 && Math.random() < dt * 30 * lit) cineBit(Sp.position.x, Sp.position.y, Sp.position.z + 0.4, 0xffd27a, rand(-0.2, 0.2), rand(-0.2, 0.2), 0, 0.6, 0.14, 0);
+    if (t > 31 && t < 31.6 && Math.random() < dt * 120) { const a = rand(0, 6.28); cineBit(rand(-2, 2), rand(0.5, 4.5), -RACE.G, [0xffd27a, 0xffffff, 0xff9ecb][ri(0, 2)], Math.cos(a) * rand(2, 6), rand(1, 6), Math.sin(a) * 2, 1.6, rand(0.2, 0.4), 4); }
+    CINE.gateGlow.material.opacity = 0.45 + 0.5 * sstep(31, 31.5, t) * (1 - sstep(33, 36, t));
+    // hands: pumping while racing, reaching for Spark, up at the line, then holding her
+    const swing = rolling ? Math.sin(t * 6.5) * 0.28 : 0, joy = sstep(34, 34.6, t) * (1 - sstep(37, 38, t));
+    const reach = sstep(22.5, 24, t) * (1 - sstep(27, 28.5, t));
+    H.updateMatrixWorld(true);
+    u.hands.forEach((h, k) => {
+      const s = k ? 1 : -1;
+      let p = [1.3 * s, -0.15 + Math.sin(t * 3 + k) * 0.05 + joy * 1.3, 0.2 + swing * s];
+      if (k === 0) p = mix3(p, [1.1, 0.4, 0.7], reach * 0);   // (the left one stays)
+      if (k === 1 || k === 0) {
+        const r = H.worldToLocal(new THREE.Vector3(Sp.position.x, Sp.position.y, Sp.position.z));
+        if (t < 30) p = mix3(p, [r.x - 0.15, r.y, r.z], reach * (k ? 0 : 1));   // the hand nearer to her reaches out
+      }
+      const grip = sstep(47, 49.5, t);
+      if (grip > 0) {
+        const l = H.worldToLocal(new THREE.Vector3(Sp.position.x + s * (0.36 - hug * 0.08), Sp.position.y - 0.08, Sp.position.z + 0.05));
+        p = mix3(p, [l.x, l.y, l.z], grip);
+      }
+      const g = sstep(47, 49.5, t);
+      h.userData.kind = g > 0.5 ? 'hold' : (k === 0 && reach > 0.4) ? 'hold' : joy > 0.4 ? 'up' : 'rest';
+      h.userData.curlT = g > 0.5 ? 0.55 + hug * 0.25 : (k === 0 && reach > 0.4) ? 0.05 : joy > 0.4 ? 0.1 : 0.4;
+      h.position.set(...p);
+    });
+    // faces
+    let face;
+    if (t < 8) face = { open: 0.9, brow: -0.3, smile: 0.6 };
+    else if (t < 15) face = { open: 0.8, brow: -0.6, smile: 0.35, look: [0.6, 0] };
+    else if (t < 22) face = { open: 0.95, brow: 0.5, browUp: 0.4, smile: -0.2, look: [-0.8, 0.1] };
+    else if (t < 29) face = { open: 1.1, wide: 1.08, brow: 0.6, browUp: 0.6, smile: -0.4, look: [-0.8, 0] };
+    else if (t < 34) face = { open: 0.85, brow: -0.4, smile: 0.3 };
+    else if (t < 37.6) face = { open: 0.7, brow: 0.1, browUp: 0.3, smile: 1, cheek: 0.7 };
+    else if (t < 41.5) face = { open: 1.1, wide: 1.1, brow: 0.5, browUp: 0.6, smile: mix(0.6, -0.5, sstep(38, 40, t)), look: [0, -0.4] };
+    else if (t < 46) face = { open: 1.15, wide: 1.12, brow: 0.85, browUp: 0.7, smile: -0.7 };
+    else if (t < 56) face = { open: 0.85, brow: 0.8, smile: -0.4, look: [0, -0.7] };
+    else if (t < 63) face = { open: 1, brow: 0.95, browUp: 0.6, smile: -0.8, look: [0, -0.6] };
+    else if (t < 74) face = { open: 0.6, brow: 1, browUp: 0.4, smile: -0.5, look: [0, -0.7], cheek: 0.3 };
+    else if (t < 80.5) face = { open: 0.05, brow: 1, browUp: 0.5, smile: -0.8, cheek: 0.6 };
+    else face = { open: mix(0.05, 0.7, sstep(80.5, 82, t)), brow: 0.6, browUp: 0.3, look: [0, -0.9], smile: mix(-0.6, 0.1, sstep(82, 84, t)), cheek: 0.2 };
+    if (t > 46 && t < 74) face.open *= cineBlink(t, 5.3);
+    cinePose(H, face);
+    if (t > 66 && t < 81 && Math.random() < dt * (t > 74 ? 10 : 3)) {
+      const e = u.eyes[Math.random() < 0.5 ? 0 : 1], w = e.getWorldPosition(new THREE.Vector3());
+      cineBit(w.x, w.y - 0.15, w.z, 0x9fd8ff, rand(-0.2, 0.2), -0.2, rand(0.05, 0.25), 1.4, 0.26, 6);
+    }
+    // the light of the world: dims while she fades
+    const dark = sstep(70, 76, t);
+    CINE.hemi.intensity = mix(0.6, 0.22, dark); CINE.moon.intensity = mix(0.55, 0.15, dark); CINE.stars.material.opacity = 1; CINE.star.material.opacity = 0;
+    // the camera, following the racers
+    const hp = H.position, spp = Sp.position, mid = [(hp.x + spp.x) / 2, (hp.y + spp.y) / 2, (hp.z + spp.z) / 2];
+    const off = (o, p) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]], P = [hp.x, hp.y, hp.z];
+    let c;
+    if (t < 8) { const k = sstep(0, 8, t); c = { p: off(mix3([4, 4.2, 10], [2.6, 2.2, 6.5], k), P), l: off([0.6, 0.3, -8], P) }; }
+    else if (t < 15) c = { p: off([0.2, 1.6, -7.2 + sstep(8, 15, t) * 0.8], mid), l: off([0, 0.1, 0], mid) };
+    else if (t < 22) c = { p: off([-0.5, 1.45, -4.8], P), l: off([0.6, 0.2, 0], P) };
+    else if (t < 29) c = { p: off([0, 1.7, -6.2 - sstep(26, 29, t) * 2], mid), l: off([0, 0.1, 0], mid) };
+    else if (t < 32.6) c = { p: [3.6, 1.4, -RACE.G - 30], l: off([0, 0.3, 0], P) };
+    else if (t < 38.8) c = { p: off([0.4, 1.45, -4.8], P), l: off([0, 0.15, 0], P) };
+    else if (t < 41.5) c = { p: off([0.7, 1.7, -3.6], P), l: [0.3, 0.5, -RACE.Send] };
+    else if (t < 46) c = { p: [1.6, 1.0, -RACE.Send + 4.6], l: off([0, 0, 0], P) };
+    else if (t < 74) { const k = sstep(46, 74, t); c = { p: off([mix(1, 0.5, k), mix(1.7, 1.45, k), mix(5.4, 4.0, k)], P), l: off([0, -0.05, 0], P) }; }
+    else if (t < 80.5) { const k = sstep(74, 80.5, t); c = { p: off(mix3([0.5, 1.45, 4.0], [3, 4.2, 10], k), P), l: off([0, 0, -1], P) }; }
+    else { const k = sstep(80.5, 86, t); c = { p: off([0.4, 1.35, mix(4.6, 4.0, k)], P), l: off([0, 0.05, 0], P) }; }
+    CINE.camAt = c;
+    // words
+    const L = [[9.5, 12.5, 'Spark', 'Faster! Last one to the stars is a pebble!'], [13, 15.5, 'Ball', "I'm not… losing… to a star!"],
+      [17, 19.6, 'Ball', 'Spark? Your light… it is flickering.'], [19.8, 22.4, 'Spark', "Don't look at me. Look at the line. Promise me."],
+      [23.4, 26.8, 'Spark', 'Here. Take it. You need it more than I do.'], [27, 29.5, 'Ball', 'Spark, no — what are you doing?!'],
+      [38.4, 40.8, 'Ball', 'We did it! Spark, we did—'], [48.5, 51.8, 'Spark', 'You won… I knew you would.'], [52.2, 55.4, 'Ball', "I don't want to win. I want you."],
+      [56.4, 59.4, 'Ball', 'Take it back. Please… take your light back!'], [59.8, 63.2, 'Spark', 'It was always yours. I was only keeping it warm.'],
+      [64, 67.6, 'Spark', 'Every race… I let you think you were faster.'], [68, 71.6, 'Spark', 'The truth is… I just loved running beside you.'],
+      [72.2, 74.6, 'Spark', "Don't stop rolling… not because of me."], [76.5, 79.5, 'Ball', '…Spark.']];
+
+    const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
+    $('cineEnd').classList.toggle('show', t > 80.8);
+    $('cineFade').style.opacity = sstep(84.2, 85.8, t);
+  }
+};
+// ---- the ending for "Follow her light": the road is dark but for Spark ahead; the ball never catches her,
+// and finds her on the road when her light falls (music: Uyan Ne Olur, 89 s) ----
+const FOLLOW = { dt: 1 / 60 };
+function followInit() {
+  if (FOLLOW.H) return;
+  const vh = t => t < 31 ? 11 : mix(11, 0, sstep(31, 37, t));
+  const vs = t => t < 22 ? 11 + Math.sin(t * 0.7) * 0.9 : t < 30 ? 11.5 : 0;
+  FOLLOW.H = [0]; FOLLOW.S = [4.5];
+  for (let i = 1; i <= 95 * 60; i++) { const t = i * FOLLOW.dt; FOLLOW.H.push(FOLLOW.H[i - 1] + vh(t) * FOLLOW.dt); FOLLOW.S.push(FOLLOW.S[i - 1] + vs(t) * FOLLOW.dt); }
+  FOLLOW.at = (a, t) => a[clamp(Math.round(t / FOLLOW.dt), 0, a.length - 1)];
+  FOLLOW.Sfall = FOLLOW.at(FOLLOW.S, 30) + 4; FOLLOW.Hstop = FOLLOW.at(FOLLOW.H, 38);
+}
+const CINE_FOLLOW = {
+  len: 86, song: 'farewell', set: 'race', lesson: true, title: "Don't spend your life chasing<br>the ones who light your way.<br><b>Walk beside them while you can.</b>",
+  play(t, dt) {
+    followInit();
+    const H = CINE.hero, Sp = CINE.spark, u = H.userData, at = FOLLOW.at, F = FOLLOW;
+    CINE.shadow.visible = false; CINE.gate.visible = false;
+    const back = sstep(41.5, 46, t);
+    const hc = t < 41.5 ? at(F.H, t) : mix(F.Hstop, F.Sfall - 1.2, back);
+    const rolling = t < 37 || (t > 41.5 && t < 46);
+    const kneel = sstep(46, 48, t) * 0.12;
+    H.position.set(0, 1 - kneel, -hc);
+    H.rotation.y = Math.PI;
+    u.body.rotation.x = -0.07 * (rolling ? 1 : 0) - 0.14 * sstep(46, 48, t) + 0.12 * sstep(74, 75, t) - 0.35 * sstep(80, 81.5, t);
+    // Spark: always ahead, her light the only light on the road; she flares once and falls
+    let sp;
+    if (t < 30) sp = [Math.sin(t * 1.3) * 0.8, 1.6 + Math.sin(t * 3) * 0.15, -at(F.S, t)];
+    else { const k = sstep(30, 31.4, t); sp = [mix(Math.sin(30 * 1.3) * 0.8, 0.3, k), mix(1.6, 0.3, k * k), -mix(at(F.S, 30), F.Sfall, k)]; }
+    const lift = sstep(47, 49.5, t), hug = sstep(74, 75.5, t);
+    const hold = [H.position.x, 0.55, H.position.z - 1.2], chest = [H.position.x, 0.5, H.position.z - 0.97];
+    sp = mix3(mix3(sp, hold, lift), chest, hug);
+    Sp.position.set(...sp); Sp.rotation.y = t * (t < 31 ? 2 : t < 74 ? 0.6 : 0.05); Sp.rotation.z = t > 31 && t < 47.5 ? 1.2 : 0;
+    let lit = t < 22 ? 1 : t < 29 ? 0.7 + 0.25 * Math.sin(t * 13) * Math.sin(t * 5.1) : t < 30.2 ? mix(0.7, 1.6, sstep(29, 29.8, t)) : mix(1.2, 0.18, sstep(30.2, 32, t));
+    if (t > 32) lit = 0.18 + 0.06 * Math.sin(t * 9) * Math.sin(t * 2.7);
+    lit = mix(lit, 0.75, sstep(63, 65, t)); lit = mix(lit, 0, sstep(72.6, 74.6, t));
+    cineSparkLit(Sp, clamp(lit, 0, 1.6));
+    Sp.userData.light.distance = t < 32 ? 16 : 6; Sp.userData.light.intensity *= t < 32 ? 2.2 : 1;
+    if (t < 30 && Math.random() < dt * 40) cineBit(Sp.position.x, Sp.position.y, Sp.position.z + 0.4, 0xffd27a, rand(-0.3, 0.3), rand(-0.2, 0.2), 1, 1.2, 0.16, 0);
+    if (t > 29.6 && t < 30.2 && Math.random() < dt * 90) { const a = rand(0, 6.28); cineBit(Sp.position.x, Sp.position.y, Sp.position.z, 0xffd27a, Math.cos(a) * rand(1, 4), rand(-1, 3), Math.sin(a) * rand(1, 4), 1.4, rand(0.15, 0.3), 3); }
+    // hands
+    const swing = rolling ? Math.sin(t * 6) * 0.28 : 0, reach = t > 22 && t < 30 ? 0.5 + 0.5 * Math.sin(t * 2) : 0;
+    H.updateMatrixWorld(true);
+    u.hands.forEach((h, k) => {
+      const s = k ? 1 : -1;
+      let p = [1.3 * s, -0.15 + Math.sin(t * 3 + k) * 0.05 + (k ? reach * 0.9 : 0), 0.2 + swing * s + (k ? reach * 0.9 : 0)];
+      const grip = sstep(47, 49.5, t);
+      if (grip > 0) { const l = H.worldToLocal(new THREE.Vector3(Sp.position.x - s * (0.36 - hug * 0.08), Sp.position.y - 0.08, Sp.position.z - 0.05)); p = mix3(p, [l.x, l.y, l.z], grip); }
+      if (t > 34 && t < 41.5) p = [1.15 * s, 0.1, 0.5];   // lost in the dark
+      h.userData.kind = grip > 0.5 || (k && reach > 0.3) ? 'hold' : 'rest';
+      h.userData.curlT = grip > 0.5 ? 0.55 + hug * 0.25 : k && reach > 0.3 ? 0.05 : t > 34 && t < 41.5 ? 0.15 : 0.4;
+      h.position.set(...p);
+    });
+    let face;
+    if (t < 8) face = { open: 0.95, brow: -0.2, smile: 0.5 };
+    else if (t < 15) face = { open: 0.9, brow: 0.2, browUp: 0.3, smile: 0.4 };
+    else if (t < 22) face = { open: 0.85, brow: -0.5, smile: 0.1 };
+    else if (t < 30) face = { open: 1, brow: 0.6, browUp: 0.5, smile: -0.4 };
+    else if (t < 34) face = { open: 1.15, wide: 1.12, brow: 0.8, browUp: 0.7, smile: -0.6 };
+    else if (t < 41.5) face = { open: 1.05, wide: 1.06, brow: 0.9, browUp: 0.6, smile: -0.6, look: [Math.sin(t * 1.7) * 0.9, 0] };
+    else if (t < 46) face = { open: 1.15, wide: 1.12, brow: 0.85, browUp: 0.7, smile: -0.7 };
+    else if (t < 56) face = { open: 0.85, brow: 0.8, smile: -0.4, look: [0, -0.7] };
+    else if (t < 63) face = { open: 0.9, brow: 0.9, browUp: 0.5, smile: -0.6, look: [0, -0.6] };
+    else if (t < 74) face = { open: 0.6, brow: 1, browUp: 0.4, smile: -0.5, look: [0, -0.7], cheek: 0.3 };
+    else if (t < 80) face = { open: 0.05, brow: 1, browUp: 0.5, smile: -0.8, cheek: 0.6 };
+    else face = { open: mix(0.05, 0.8, sstep(80, 81.5, t)), brow: 0.6, browUp: 0.3, look: [0, 0.9], smile: mix(-0.6, 0.15, sstep(81.5, 83.5, t)), cheek: 0.2 };
+    if (t > 46 && t < 74) face.open *= cineBlink(t, 5.3);
+    cinePose(H, face);
+    if (t > 66 && t < 80.5 && Math.random() < dt * (t > 74 ? 10 : 3)) {
+      const e = u.eyes[Math.random() < 0.5 ? 0 : 1], w = e.getWorldPosition(new THREE.Vector3());
+      cineBit(w.x, w.y - 0.15, w.z, 0x9fd8ff, rand(-0.2, 0.2), -0.2, rand(-0.25, -0.05), 1.4, 0.26, 6);
+    }
+    // the dark: the road is lit only by her; then one new star
+    const dk = t < 30 ? 0.1 : t < 46 ? 0.06 : mix(0.2, 0.1, sstep(70, 76, t));
+    CINE.hemi.intensity = dk + 0.1; CINE.moon.intensity = dk; CINE.stars.material.opacity = t < 76 ? 0.8 : 1;
+    const st = sstep(78, 80, t); CINE.star.position.set(0, 24, H.position.z - 70); CINE.star.material.opacity = st; CINE.star.scale.setScalar(st * (12 + Math.sin(t * 4) * 1.2));
+    if (t > 80) CINE.hemi.intensity = mix(0.2, 0.32, sstep(80, 82, t));
+    // the camera
+    const hp = H.position, P = [hp.x, hp.y, hp.z], off = (o, p) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+    let c;
+    if (t < 8) { const k = sstep(0, 8, t); c = { p: off(mix3([2.5, 3.6, 9], [1.4, 2, 6]), P).map((v, i) => v), l: [0, 1.2, Sp.position.z] }; c.p = off(mix3([2.5, 3.6, 9], [1.4, 2, 6], k), P); }
+    else if (t < 15) c = { p: off([0.3, 1.5, -4.8], P), l: off([0, 0.15, 0], P) };
+    else if (t < 22) c = { p: off([-0.8, 1.9, 4.2], P), l: [Sp.position.x, Sp.position.y, Sp.position.z] };
+    else if (t < 29) c = { p: off([0.4, 1.45, -4.2], P), l: off([0, 0.15, 0], P) };
+    else if (t < 34) c = { p: off([0.6, 2, 5], P), l: [Sp.position.x, Sp.position.y, Sp.position.z] };
+    else if (t < 41.5) { const k = sstep(34, 41.5, t); c = { p: off([0, mix(1.4, 4, k), mix(-4.4, -7, k)], P), l: off([0, 0, 0], P) }; }
+    else if (t < 46) c = { p: [1.4, 0.9, -F.Sfall - 4.6], l: off([0, 0, 0], P) };
+    else if (t < 74) { const k = sstep(46, 74, t); c = { p: off([mix(-1, -0.5, k), mix(1.7, 1.45, k), -mix(5.4, 4.0, k)], P), l: off([0, -0.05, 0], P) }; }
+    else if (t < 78) { const k = sstep(74, 78, t); c = { p: off(mix3([-0.5, 1.45, -4.0], [-3, 4.2, -10], k), P), l: off([0, 0, 1], P) }; }
+    else c = { p: off([0.6, 1.3, 5.2], P), l: [0, 14, hp.z - 70] };
+    CINE.camAt = c;
+    const L = [[9, 11.8, 'Spark', 'Catch me if you can!'], [12.2, 14.8, 'Ball', 'Slow down, Spark! Wait for me!'],
+      [15.6, 18.6, 'Spark', 'If I stop, the road goes dark.'], [18.9, 21.8, 'Spark', "So don't look back. Just follow my light."],
+      [23, 25.8, 'Ball', "Spark, you're getting farther!"], [26, 29, 'Spark', "I'm right here… always just ahead."],
+      [36.5, 40.6, 'Ball', 'Spark…? SPARK!'], [48.5, 51.5, 'Spark', 'You found me… you always do.'],
+      [52, 55.4, 'Ball', 'I chased you the whole way. I never caught you.'], [56.4, 59.4, 'Spark', 'You were never meant to catch me.'],
+      [59.8, 63, 'Spark', 'You were meant to see where you were going.'], [64, 67.6, 'Spark', 'Every road you rolled… I was lighting it for you.'],
+      [68, 71.4, 'Ball', 'Then who lights it now?'], [72, 74.6, 'Spark', 'You do. And look up… sometimes.'], [76.5, 79.5, 'Ball', '…Spark.']];
+
+    const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
+    $('cineEnd').classList.toggle('show', t > 80.8);
+    $('cineFade').style.opacity = sstep(84.2, 85.8, t);
+  }
+};
+const SCENES = { start: CINE_START, race: CINE_RACE, follow: CINE_FOLLOW };
+async function cineLoadSong(id) {
+  if (CINE.songs[id] || window.__dtClock) return;
+  try {
+    if (!(window.CINE_AUDIO && CINE_AUDIO[id])) await loadScript(`cine_${id}.js`);
+    const bin = atob(CINE_AUDIO[id]), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    CINE.songs[id] = await ac().decodeAudioData(u8.buffer);
+  } catch (e) {}
+}
+async function cinePlay(name, done) {
+  cineInit();
+  const sc = SCENES[name];
+  CINE.name = name; CINE.sc = sc; CINE.snap = true; CINE.done = done; CINE.t = 0; CINE.said = null; CINE.on = true;
+  musicStop(); runMusicStop();
+  $('cine').classList.remove('hidden'); $('cineEnd').classList.remove('show'); $('cineChoice').classList.remove('show'); $('cineGlow').style.opacity = 0; $('cineEnd').innerHTML = sc.title || ''; $('cineEnd').classList.toggle('lesson', !!sc.lesson);
+  for (const k in CINE.sets) CINE.sets[k].visible = k === sc.set;
+  CINE.hero.userData.body.scale.set(1, 1, 1); CINE.hero.userData.aura.material.opacity = 0; CINE.hero.userData.auraL.intensity = 0; CINE.camAt = null; CINE.gateGlow.material.opacity = 0; CINE.gate.visible = true; CINE.spark.userData.light.distance = 6; CINE.spark.scale.setScalar(1); CINE.spark.visible = true; CINE.shadow.visible = true; $('cineFade').style.opacity = 0;
+  for (const id of ['hud', 'powers', 'lvbar', 'bossBar', 'menu', 'over', 'stDone', 'story']) $(id).classList.add('hidden');
+  $('msg').classList.remove('show');
+  if (sc.song) await cineLoadSong(sc.song);
+  const a = ac(), buf = CINE.songs[sc.song];
+  if (a && buf) { const g = a.createGain(); g.gain.value = muted ? 0 : 0.9; g.connect(a.destination); const s = a.createBufferSource(); s.buffer = buf; s.connect(g); CINE.t0 = a.currentTime + 0.05; s.start(CINE.t0); CINE.src = s; }
+  else CINE.src = null;
+}
+function cineStop() {
+  if (!CINE.on) return;
+  CINE.on = false; if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; }
+  for (const b of CINE.bits) CINE.scene.remove(b.s); CINE.bits = [];
+  $('cine').classList.add('hidden'); cineSay('', '');
+  const d = CINE.done; CINE.done = null; if (d) d();
+}
+function cineStep(dt) {
+  const sc = CINE.sc;
+  CINE.t = CINE.src && AC && AC.state === 'running' ? Math.max(0, AC.currentTime - CINE.t0) : CINE.t + dt;
+  CINE.dt = dt;
+  const hands = CINE.hero.userData.hands, before = hands.map(h => h.position.clone());
+  sc.play(CINE.t, dt); cineBits(dt);
+  if (!CINE.snap) hands.forEach((h, k) => h.position.lerpVectors(before[k], h.position, 1 - Math.exp(-dt * 7)));
+  for (const a of [CINE.hero, CINE.shadow]) a.userData.hands.forEach((h, k) => {
+    const s = k ? 1 : -1, w = CINE.snap ? 1 : 1 - Math.exp(-dt * 5);
+    cineHandAim(h, s, h.userData.kind || 'rest', w);
+    cineCurl(h, h.userData.curl + ((h.userData.curlT == null ? 0.4 : h.userData.curlT) - h.userData.curl) * w);
+  });
+  cineArms(CINE.hero); cineArms(CINE.shadow); cineLids(CINE.hero); cineLids(CINE.shadow);
+  const H = CINE.hero, f = new THREE.Vector3(Math.sin(H.rotation.y), 0, Math.cos(H.rotation.y));
+  if (CINE.snap || !CINE.prevH) { CINE.prevH = H.position.clone(); CINE.roll = 0; }
+  CINE.roll += H.position.clone().sub(CINE.prevH).dot(f); CINE.prevH.copy(H.position);
+  H.userData.shell.rotation.x = CINE.roll;
+  CINE.snap = false;
+  const c = sc.cam ? cinePath(sc.cam, CINE.t) : CINE.camAt, cam = CINE.cam;
+  cam.aspect = camera.aspect; cam.updateProjectionMatrix();
+  cam.position.set(...c.p); cam.lookAt(...c.l);
+  renderer.render(CINE.scene, cam);
+  if (CINE.t >= sc.len && !sc.choice) cineStop();
+}
+$('cineSkip').onclick = () => { if (CINE.sc && CINE.sc.choice) { if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; } CINE.t = CINE.sc.len; } else cineStop(); };
+for (const [id, mode] of [['chRace', 'race'], ['chFollow', 'follow']]) $(id).onclick = () => { save('rb_spark', mode); S.sparkMode = mode; cineStop(); };
 
 // ---------- the ghost race ----------
 // your best run of the same mode replays beside you as a see-through ball
@@ -3335,6 +4092,7 @@ function frame(now) {
       }
     }
   }
+  if (CINE.on) { cineStep(dt); return; }
   update(dt); render();
 }
 
