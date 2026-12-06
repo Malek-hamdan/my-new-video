@@ -1271,6 +1271,17 @@ function shiftSummary(user, from, to) {
 function shiftTick(nowMs) {
   if (isBroken("notifystate")) return;
   const now = new Date(nowMs || Date.now()), hm = now.getUTCHours() * 60 + now.getUTCMinutes();
+  // automatic notifications set by the administrator (up to 30 minutes late after a restart, once a day each)
+  if (!isBroken("notifysched")) for (const [sid, x] of Array.from(load("notifysched"))) {
+    const t = hmToMin(x.time); if (t === null || hm < t || hm > t + 30) continue;
+    if (String(x.days || "").split(",").indexOf(String(now.getUTCDay())) < 0) continue;
+    const mid = "sch-" + sid + "-" + now.toISOString().slice(0, 10);
+    if (load("notifystate").get(mid)) continue;
+    commit("notifystate", mid, { at: now.getTime() });
+    const want = x.to === "all" ? null : new Set(x.to || []);
+    const people = Array.from(load("users")).filter(([k, u]) => k !== x.by && u.active !== false && (!want || want.has(k)) && notifyNow(u) && prefsOf(k).on).map(([k]) => k);
+    notifyAll(people, { title: "Reminder from " + (x.from || "the admin"), body: x.text, tag: "sch-" + sid }, "high");
+  }
   // the greeting, half an hour after each person's work starts (up to 30 minutes late after a restart), once a day,
   // on their working days; the words follow the time: morning, afternoon or evening
   for (const [k, u] of load("users")) {
@@ -1306,16 +1317,16 @@ function shiftTick(nowMs) {
       body: (n ? parts.join(" · ") + "\n" : "") + (e < 12 * 60 ? "Have a good rest." : "Have a good evening."), tag: "thanks" });
   }
   // old markers go after two weeks
-  if (now.getUTCMinutes() === 0) for (const [id, v] of Array.from(load("notifystate"))) if ((id.startsWith("thx-") || id.startsWith("grt-")) && now.getTime() - v.at > 14 * 86400e3) commit("notifystate", id);
+  if (now.getUTCMinutes() === 0) for (const [id, v] of Array.from(load("notifystate"))) if ((id.startsWith("thx-") || id.startsWith("grt-") || id.startsWith("sch-")) && now.getTime() - v.at > 14 * 86400e3) commit("notifystate", id);
 }
 async function handleNotify(req, res, me, url, p) {
   const admin = can(me, "users"), sub = p.slice("/api/notify".length).replace(/^\//, ""), getMethod = req.method === "GET", post = req.method === "POST";
   const bad = c => send(res, c || 400, { code: c === 403 ? "not_granted" : c === 404 ? "not_found" : c === 429 ? "rate_limited" : "invalid_argument" });
-  if (["pushsubs", "notifyprefs", "notifystate", "meta"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  if (["pushsubs", "notifyprefs", "notifystate", "notifysched", "meta"].some(isBroken)) return send(res, 503, { code: "unavailable" });
   const body = async () => { const b = await readBody(req, 8192); return b && typeof b === "object" && !Array.isArray(b) ? b : null; };
   const mySubs = () => Array.from(load("pushsubs")).filter(([, x]) => x.user === me.username);
   if (sub === "boot" && getMethod) {
-    return send(res, 200, { live: notifyLive(), early: notifyFeature(), start: NOTIFY_START, key: vapidKeys().pub, admin, prefs: prefsOf(me.username), devices: mySubs().length });
+    return send(res, 200, { live: notifyLive(), early: notifyFeature(), start: NOTIFY_START, key: vapidKeys().pub, admin, me: me.username, prefs: prefsOf(me.username), devices: mySubs().length });
   }
   if (sub === "subscribe" && post) {
     const b = await body(); if (!b) return bad();
@@ -1364,6 +1375,34 @@ async function handleNotify(req, res, me, url, p) {
     commit("notifyprefs", b.username, Object.assign(v, { by: me.username, at: Date.now() }));
     audit(me, "notifyprefs", b.username, "change");
     return send(res, 200, { ok: true, prefs: prefsOf(b.username) });
+  }
+  // automatic notifications: a line the administrator writes, sent every chosen day at a set time
+  if (sub === "sched" && getMethod) {
+    if (!admin) return bad(403);
+    return send(res, 200, { items: Array.from(load("notifysched")).map(([id, x]) => Object.assign({ id }, x)).sort((a, c) => a.time < c.time ? -1 : 1) });
+  }
+  if (sub === "sched" && post) {
+    if (!admin) return bad(403);
+    const b = await body(); if (!b) return bad();
+    const text = typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim() : "";
+    if (!text || text.length > 200 || /[\u0000-\u001f]/.test(text)) return bad();
+    if (!HM_RE.test(String(b.time || "")) || !DAYS_RE.test(String(b.days || "")) || !b.days) return bad();
+    const to = b.to === "all" ? "all" : Array.isArray(b.to) && b.to.length && b.to.length <= 200 && b.to.every(x => typeof x === "string" && load("users").get(x)) ? Array.from(new Set(b.to)) : null;
+    if (!to) return bad();
+    const id = typeof b.id === "string" && /^n[0-9a-f]{12}$/.test(b.id) && load("notifysched").get(b.id) ? b.id : "n" + crypto.randomBytes(6).toString("hex");
+    if (!load("notifysched").get(id) && load("notifysched").size >= 30) return bad(429);
+    commit("notifysched", id, { text, time: b.time, days: b.days, to, by: me.username, from: firstName(me.name || me.username), at: Date.now() });
+    audit(me, "notifysched", id, "set");
+    try { actlogAdd(me, "Set an automatic notification at " + b.time + ": " + text.slice(0, 120), ""); } catch (e) {}
+    return send(res, 200, { ok: true, id });
+  }
+  if (sub === "sched-del" && post) {
+    if (!admin) return bad(403);
+    const b = await body(); const id = b && typeof b.id === "string" ? b.id : "";
+    const cur = load("notifysched").get(id); if (!cur) return bad(404);
+    commit("notifysched", id); audit(me, "notifysched", id, "delete");
+    try { actlogAdd(me, "Removed the automatic notification: " + String(cur.text).slice(0, 120), ""); } catch (e) {}
+    return send(res, 200, { ok: true });
   }
   if (sub === "tick" && post && process.env.UII_PUSH_TEST === "1" && admin) {   // tests only: run the end-of-shift check at a given time
     const b = await body(); shiftTick(b && b.now); return send(res, 200, { ok: true });

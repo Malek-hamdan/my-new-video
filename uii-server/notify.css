@@ -28,3 +28,22 @@
   .nt-table td.nt-days { flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; }
   .nt-table td.nt-days::before { width: 100%; }
 }
+
+/* the administrator's own notification: a line, who gets it, Send */
+.nt-ann { margin-bottom: 14px; }
+.nt-ann-text { width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, transparent); color: var(--text); font: inherit; resize: vertical; }
+.nt-ann-who { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; font-size: 14px; }
+.nt-ann-who label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.nt-ann-all { font-weight: 700; }
+.nt-ann .dlg-actions { align-items: center; gap: 12px; }
+.nt-ann-n { margin: 0; }
+.nt-ann-when, .nt-ann-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 4px; font-size: 14px; }
+.nt-ann-when label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.nt-ann-when input[type=time] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
+.nt-ann-lab { font-weight: 700; color: var(--muted); }
+.nt-sched { display: grid; gap: 8px; margin-bottom: 12px; }
+.nt-sched-it { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.nt-sched-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.nt-sched-top b { font-size: 16px; color: var(--text); }
+.nt-sched-del { margin-left: auto; padding: 4px 10px; font-size: 12px; }
+.nt-sched-tx { margin-top: 4px; font-size: 15px; }

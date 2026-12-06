@@ -106,6 +106,59 @@
       return;
     }
 
+    // admin: automatic notifications (a line, a time, the days, who), sent every chosen day
+    body.appendChild(el("h4", null, "Automatic notifications"));
+    var ann = el("div", "nt-ann"), list = el("div", "nt-sched");
+    ann.appendChild(list);
+    var ta = el("textarea", "nt-ann-text"), cnt = el("span", "muted-p nt-ann-n", "0 / 200");
+    ta.maxLength = 200; ta.rows = 2; ta.placeholder = "Write the message, e.g. Stock count at 3pm, please be in the store."; ta.dir = "auto"; ta.setAttribute("aria-label", "Notification text");
+    var when = el("div", "nt-ann-when"), tm = el("input"); tm.type = "time"; tm.value = "08:00"; tm.setAttribute("aria-label", "Time");
+    when.appendChild(el("span", "nt-ann-lab", "Every")); var dayC = [];
+    DAYS.forEach(function (d) { var l = el("label"), c = el("input"); c.type = "checkbox"; c.value = d[0]; c.checked = d[0] !== "0"; l.appendChild(c); l.appendChild(document.createTextNode(d[1])); when.appendChild(l); dayC.push(c); c.addEventListener("change", ready); });
+    when.appendChild(el("span", "nt-ann-lab", "at")); when.appendChild(tm);
+    var who = el("div", "nt-ann-who"), allL = el("label", "nt-ann-all"), allC = el("input"); allC.type = "checkbox"; allC.checked = true;
+    who.appendChild(el("span", "nt-ann-lab", "To")); allL.appendChild(allC); allL.appendChild(document.createTextNode(" Everyone")); who.appendChild(allL);
+    var picks = [];
+    (S.people || []).filter(function (p) { return p.username !== S.boot.me; }).forEach(function (p) {
+      var l = el("label", "nt-ann-p"), c = el("input"); c.type = "checkbox"; c.value = p.username; c.disabled = true;
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + p.name)); who.appendChild(l); picks.push(c);
+      c.addEventListener("change", ready);
+    });
+    allC.addEventListener("change", function () { picks.forEach(function (c) { c.disabled = allC.checked; if (allC.checked) c.checked = false; }); ready(); });
+    var row2 = el("div", "dlg-actions"), saveB = el("button", "btn btn-primary", "Save"), out = el("p", "nt-msg");
+    saveB.type = "button";
+    function ready() {
+      var n = ta.value.trim().length; cnt.textContent = n + " / 200";
+      saveB.disabled = !n || !tm.value || !dayC.some(function (c) { return c.checked; }) || (!allC.checked && !picks.some(function (c) { return c.checked; }));
+    }
+    ta.addEventListener("input", ready); tm.addEventListener("input", ready);
+    function nameOf(u) { var p = (S.people || []).filter(function (x) { return x.username === u; })[0]; return p ? p.name : u; }
+    function dayText(days) { var a = String(days).split(","); return a.length === 7 ? "Every day" : DAYS.filter(function (d) { return a.indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(" "); }
+    function showList() {
+      api("GET", "sched").then(function (j) {
+        list.textContent = "";
+        if (!j.items.length) { list.appendChild(el("p", "muted-p", "None yet. Write one below.")); return; }
+        j.items.forEach(function (x) {
+          var it = el("div", "nt-sched-it"), top = el("div", "nt-sched-top");
+          top.appendChild(el("b", null, x.time)); top.appendChild(el("span", null, dayText(x.days) + " \u00B7 " + (x.to === "all" ? "Everyone" : x.to.map(nameOf).join(", "))));
+          var del = el("button", "btn nt-sched-del", "Delete"); del.type = "button";
+          del.addEventListener("click", function () { del.disabled = true; api("POST", "sched-del", { id: x.id }).then(function () { say("Automatic notification removed"); showList(); }, function () { del.disabled = false; }); });
+          top.appendChild(del); it.appendChild(top); var tx = el("div", "nt-sched-tx", x.text); tx.dir = "auto"; it.appendChild(tx); list.appendChild(it);
+        });
+      }, function () { list.textContent = ""; list.appendChild(el("p", "muted-p", "Could not load them.")); });
+    }
+    saveB.addEventListener("click", function () {
+      var to = allC.checked ? "all" : picks.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+      var days = dayC.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).sort().join(",");
+      saveB.disabled = true; out.textContent = "";
+      api("POST", "sched", { text: ta.value, time: tm.value, days: days, to: to }).then(function () {
+        ta.value = ""; out.textContent = "Saved. It goes out by itself at " + tm.value + "."; say("Automatic notification saved"); showList(); ready();
+      }, function (e) { out.textContent = e && e.status === 429 ? "30 at most. Delete one first." : "Not saved. Try again."; ready(); });
+    });
+    ann.appendChild(ta); ann.appendChild(when); ann.appendChild(who); row2.appendChild(saveB); row2.appendChild(cnt); ann.appendChild(row2); ann.appendChild(out);
+    body.appendChild(ann);
+    showList(); ready();
+
     // admin: start early, and each person's choices
     body.appendChild(el("h4", null, "People"));
     if (Date.now() < b.start) {
