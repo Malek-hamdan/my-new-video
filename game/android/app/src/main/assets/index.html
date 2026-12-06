@@ -13,9 +13,21 @@ canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh}
 #mute,#pause{pointer-events:auto;background:#fff2;border:0;color:#fff;font-size:20px;border-radius:12px;padding:4px 10px}
 .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(11,8,32,.82);color:#fff;text-align:center;gap:16px;padding:24px}
 .hidden{display:none!important}
+*{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation;transition:transform .14s cubic-bezier(.3,1.6,.5,1),box-shadow .14s ease,filter .14s ease,opacity .2s ease}
+button:active:not(:disabled){transform:scale(.95);filter:brightness(1.12)}
+.overlay{animation:ovIn .32s cubic-bezier(.2,.8,.25,1)}
+.overlay>*{animation:ovRise .42s cubic-bezier(.2,.8,.25,1) backwards}
+.overlay>*:nth-child(2){animation-delay:.04s}.overlay>*:nth-child(3){animation-delay:.08s}.overlay>*:nth-child(4){animation-delay:.12s}.overlay>*:nth-child(5){animation-delay:.16s}.overlay>*:nth-child(n+6){animation-delay:.2s}
+@keyframes ovIn{from{opacity:0}}
+@keyframes ovRise{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.mSheet:not(.hidden){animation:ovIn .25s ease}
+.mSheet .mSheetBox{animation:sheetUp .34s cubic-bezier(.2,.9,.25,1)}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc9f0,#f72585);-webkit-background-clip:text;background-clip:text;color:transparent}
 .btn{background:linear-gradient(180deg,#4cc9f0,#3a86ff);color:#fff;border:0;border-radius:18px;font-size:26px;font-weight:900;padding:14px 52px;box-shadow:0 6px 0 #2457b3;font-family:inherit}
-.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #2457b3}
+.btn:active{transform:translateY(3px) scale(.97);box-shadow:0 3px 0 #2457b3}
 .btn.alt{background:linear-gradient(180deg,#ff5fa2,#f72585);box-shadow:0 6px 0 #a0105a;font-size:22px;padding:12px 30px}
 .btn:disabled{filter:grayscale(1);opacity:.5}
 .btn.turk{background:linear-gradient(180deg,#ff3b4e,#c8102e);box-shadow:0 6px 0 #7a0a18;font-size:20px;padding:10px 28px}
@@ -137,7 +149,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 #menuBest{font-size:14px;opacity:.7;line-height:1.5;margin-top:4px}
 .mMain{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:360px}
 .mPlay{width:100%;font:inherit;font-size:28px;font-weight:900;letter-spacing:1px;color:#fff;border:0;border-radius:22px;padding:18px 0;background:linear-gradient(180deg,#4cc9f0,#3a6bff);box-shadow:0 8px 0 #1f3fa6,0 14px 30px #3a86ff55}
-.mPlay:active,.mStory:active,.mMode:active{transform:translateY(4px)}
+.mPlay:active,.mStory:active,.mMode:active{transform:translateY(3px) scale(.97)}
 .mLink{background:none;border:0;color:#ffffffb0;font:inherit;font-size:15px;text-decoration:underline;padding:2px}
 .mStory{position:relative;width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:inherit;color:#fff;text-align:left;border:1px solid #ffd27a55;border-radius:20px;padding:14px 18px 14px 74px;background:linear-gradient(120deg,#3b2470,#24164f);box-shadow:0 8px 24px #0006}
 .mStory b{font-size:22px}.mStory small{font-size:13px;opacity:.75}
@@ -421,7 +433,7 @@ let cars = [];   // oncoming traffic in the city
 let W, H, THREE;
 let lowQ = load('rb_lowq2') === '1';   // what Auto picked last time on this phone
 let quality = load('rb_quality') || 'auto';   // low / medium / high, or auto
-let fps = +load('rb_fps') || 60;   // frame-rate cap: 30 / 40 / 50 / 60, or 120 (as fast as the screen goes)
+let fps = +load('rb_fps') || 120;   // frame-rate cap: 30 / 40 / 50 / 60, or 120 (as fast as the screen goes)
 
 // ---------- audio ----------
 let AC = null, muted = load('rb_mute') === '1';
@@ -1022,8 +1034,9 @@ cv.addEventListener('pointermove', e => {
   while (touch.trail.length && now - touch.trail[0][0] > 250) touch.trail.shift();
   if (Math.max(...touch.trail.map(p => p[1])) - e.clientY > 40) { jump(); touch.flicked = true; touch.trail = [[now, e.clientY]]; }
   if (S.phase === 'play' && !ball.fall) {
-    const nx = clamp((slides() ? ball.tx : ball.x) + dx * (COLS / (W * 0.75)), -HALF + R, HALF - R);
-    if (slides()) ball.tx = nx; else ball.x = nx;
+    const glide = S.world === 'run';   // on the road the finger sets a target and the ball glides to it
+    const nx = clamp((glide ? ball.tx : ball.x) + dx * (COLS / (W * 0.75)), -HALF + R, HALF - R);
+    if (glide) ball.tx = nx; else ball.x = nx;
   }
 });
 // on ice the ball slides after the finger instead of following it exactly
@@ -1162,6 +1175,7 @@ function overHole() {
 }
 
 function update(dt) {
+  S.dt = dt;
   const n = Math.max(1, Math.ceil(ball.speed * dt / 0.4));   // at most 40 cm of travel per step
   for (let i = 0; i < n; i++) step(dt / n);
 }
@@ -1201,14 +1215,15 @@ function step(dt) {
         b.x += b.vx * dt;
         if (Math.abs(b.x) > HALF - R) { b.x = clamp(b.x, -HALF + R, HALF - R); b.vx *= -0.3; }
       } else {
-        if (keys.ArrowLeft) b.x -= 6 * dt;
-        if (keys.ArrowRight) b.x += 6 * dt;
-        b.x = clamp(b.x, -HALF + R, HALF - R); b.tx = b.x; b.vx = 0;
+        if (keys.ArrowLeft) b.tx -= 6 * dt;
+        if (keys.ArrowRight) b.tx += 6 * dt;
+        b.tx = clamp(b.tx, -HALF + R, HALF - R);
+        b.x += (b.tx - b.x) * (1 - Math.exp(-dt * 26)); b.vx = 0;   // a quick, smooth glide after the finger
       }
       // the wind and knocks off boxes push it sideways; it scrapes along the edge rather than going over
       const push = (b.cube > 0 ? 0 : S.wind) + b.kick;   // the heavy cube doesn't blow about
       if (Math.abs(push) > 0.01) {
-        if (slides()) b.vx += push * dt * 3; else b.x += push * dt;
+        if (slides()) b.vx += push * dt * 3; else { b.x += push * dt; b.tx += push * dt; }
         const lim = HALF - R;
         if (Math.abs(b.x) > lim) {
           const side = Math.sign(b.x); b.x = side * lim; if (!slides()) b.tx = b.x;
@@ -1502,7 +1517,7 @@ function initRenderer() {
 // resolution (times the screen's pixels) and shadows for each quality setting
 const QUALITY = { low: { pr: 1, shadows: false, map: 512 }, medium: { pr: 2, shadows: true, map: 1024 }, high: { pr: 3, shadows: true, map: 2048 } };
 function applyQuality() {
-  const q = quality === 'auto' ? (lowQ ? { pr: 2, shadows: false, map: 1024 } : QUALITY.high) : QUALITY[quality];
+  const q = quality === 'auto' ? (lowQ ? { pr: 1.5, shadows: false, map: 1024 } : { pr: 2, shadows: true, map: 2048 }) : QUALITY[quality];
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
   if (renderer.shadowMap.enabled !== q.shadows) {
     renderer.shadowMap.enabled = q.shadows;
@@ -3656,7 +3671,7 @@ function render() {
 
   // camera follows from behind, tilts with the track, and leans over holes
   const cz = b.z - cam.back;
-  S.camLift = (S.camLift || 0) + ((b.rocket > 0 ? b.y + 1.2 : 0) - (S.camLift || 0)) * 0.08;   // the camera climbs with the rocket
+  S.camLift = (S.camLift || 0) + ((b.rocket > 0 ? b.y + 1.2 : 0) - (S.camLift || 0)) * (1 - Math.exp(-(S.dt || 0.016) * 5));   // the camera climbs with the rocket
   const camPos = Wp(camX, cam.h + S.camLift, cz);
   if (S.shake > 0) camPos.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), 0).multiplyScalar(S.shake * 0.5));
   camPos.y += cam.jolt;
@@ -4170,6 +4185,7 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 addEventListener('resize', layout);
+document.addEventListener('touchstart', () => {}, { passive: true });
 boot();
 })();
 </script>

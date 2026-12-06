@@ -3,6 +3,7 @@ package com.malek.rollingball;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
@@ -44,6 +45,22 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         hideSystemBars();
+        preferHighRefresh();
+    }
+
+    // ask for the screen's fastest refresh rate (90 / 120 Hz phones otherwise often run apps at 60)
+    @SuppressWarnings("deprecation")
+    private void preferHighRefresh() {
+        try {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode cur = d.getMode(), best = cur;
+            for (Display.Mode m : d.getSupportedModes())
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            getWindow().setAttributes(lp);
+        } catch (Exception ignored) {}
     }
 
     @SuppressWarnings("deprecation")
