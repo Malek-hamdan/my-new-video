@@ -31,7 +31,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .secTitle small{display:block;font-weight:600;font-size:12px;opacity:.75}
 .btn.mighty{background:linear-gradient(180deg,#ff3355,#8a1a3a);box-shadow:0 6px 0 #4a0c24;font-size:22px;padding:12px 30px}
 .btn.small{font-size:18px;padding:9px 26px;background:#ffffff22;box-shadow:none}
-#mightyNote{font-size:14px;margin-top:-8px}
+
 #lvbar{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 42px);height:5px;border-radius:4px;background:#ffffff26;overflow:hidden;pointer-events:none}
 #lvbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4cc9f0,#f72585)}
 .set{width:min(86vw,340px);display:flex;flex-direction:column;gap:18px;background:#ffffff12;border-radius:18px;padding:18px;text-align:left}
@@ -125,7 +125,35 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 #wdone .big{font-size:72px}
 .btn.story{background:linear-gradient(180deg,#ffd166,#f4a300);box-shadow:0 6px 0 #9a6400;color:#3a2200;font-size:21px;padding:11px 18px}
 .btn.maker{background:linear-gradient(180deg,#b388ff,#7b2ff7);box-shadow:0 6px 0 #4a1a9a;font-size:21px;padding:11px 18px}
-#menu{gap:12px}
+#menu{gap:0;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);background:radial-gradient(120% 60% at 50% 28%,rgba(46,26,120,.9),rgba(8,6,26,.97) 70%)}
+.mTop{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:460px}
+.mStat{background:#ffffff14;border:1px solid #ffffff22;border-radius:999px;padding:7px 14px;font-weight:800;font-size:16px}
+.mIcon{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff22;background:#ffffff14;font-size:20px;color:#fff}
+.mLogo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:2vh}
+.mBall{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0,#8fd3ff 12%,#3a86ff 48%,#1d3fa8 100%);box-shadow:0 10px 40px #3a86ff88,inset -8px -10px 20px #0a1f6a88;animation:mFloat 3.2s ease-in-out infinite}
+@keyframes mFloat{50%{transform:translateY(-8px)}}
+#menu h1{margin:6px 0 0;font-size:40px;line-height:.95;letter-spacing:4px;font-weight:900}
+#menu h1 span{display:block;font-size:22px;letter-spacing:12px;color:#8fd3ff;margin-top:6px;padding-left:12px}
+#menuBest{font-size:14px;opacity:.7;line-height:1.5;margin-top:4px}
+.mMain{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:360px}
+.mPlay{width:100%;font:inherit;font-size:28px;font-weight:900;letter-spacing:1px;color:#fff;border:0;border-radius:22px;padding:18px 0;background:linear-gradient(180deg,#4cc9f0,#3a6bff);box-shadow:0 8px 0 #1f3fa6,0 14px 30px #3a86ff55}
+.mPlay:active,.mStory:active,.mMode:active{transform:translateY(4px)}
+.mLink{background:none;border:0;color:#ffffffb0;font:inherit;font-size:15px;text-decoration:underline;padding:2px}
+.mStory{position:relative;width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:inherit;color:#fff;text-align:left;border:1px solid #ffd27a55;border-radius:20px;padding:14px 18px 14px 74px;background:linear-gradient(120deg,#3b2470,#24164f);box-shadow:0 8px 24px #0006}
+.mStory b{font-size:22px}.mStory small{font-size:13px;opacity:.75}
+.mSpark{position:absolute;left:22px;top:50%;width:30px;height:30px;margin-top:-15px;transform:rotate(45deg) scaleX(.7);background:linear-gradient(135deg,#fff6d8,#ffd27a 50%,#ffae3a);box-shadow:0 0 22px #ffd27a,0 0 44px #ffae3a88;border-radius:4px}
+.mNav{display:flex;justify-content:space-around;width:100%;max-width:460px;background:#ffffff10;border:1px solid #ffffff1c;border-radius:22px;padding:8px 4px}
+.mNav button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#fff;font:inherit;font-size:12px;font-weight:700;letter-spacing:.5px;opacity:.9}
+.mNav i{font-style:normal;font-size:24px}
+.mNav .dot{position:absolute;top:0;right:24%;width:10px;height:10px;border-radius:50%;background:#ff3b5c}
+.mSheet{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.mSheetBox{width:100%;max-width:460px;background:#17112f;border-radius:24px 24px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 40px #0008}
+.mSheetBox h3{margin:0 0 4px;font-size:18px;letter-spacing:1px;opacity:.85}
+.mMode{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:#fff;border:0;border-radius:16px;padding:12px 14px;background:#ffffff12}
+.mMode i{font-style:normal;font-size:28px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#ffffff14}
+.mMode span{display:flex;flex-direction:column}.mMode b{font-size:18px}.mMode small{font-size:13px;opacity:.7}
+.mMode.turk i{background:#c8102e55}.mMode.time i{background:#1b8fd655}.mMode.mighty i{background:#8a1a3a66}
+.mMode:disabled{opacity:.45}
 .stTop{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:460px;gap:10px}
 .stScenes{display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap;justify-content:center}.stScenes .btn.small{padding:6px 12px;font-size:16px}
 .stTop h1{font-size:30px}.stTop .btn.small{padding:6px 16px}
@@ -200,18 +228,28 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 </div>
 
 <div id="menu" class="overlay hidden">
-  <div class="big">🔵</div>
-  <h1>Rolling Ball</h1>
-  <button class="btn" id="play">Play</button>
-  <button class="btn small hidden" id="playFresh">Start from Level 1</button>
-  <div class="menuRow"><button class="btn worlds" id="openWorlds">🌍 Worlds</button><button class="btn shop" id="openShop">🛒 Shop<i class="dot hidden" id="shopDot"></i></button></div>
-  <div class="menuRow"><button class="btn story" id="openStory">🗺️ Story</button><button class="btn maker" id="openMaker">✏️ Maker</button></div>
-  <button class="btn mighty" id="playMighty">💀 Mighty Level</button>
-  <p id="mightyNote"></p>
-  <button class="btn time" id="playTime">⏱️ Time Attack</button>
-  <button class="btn turk" id="playTurkey">🇹🇷 Istanbul · Sebebi Yar</button>
-  <button class="btn small" id="openSettings">⚙️ Settings</button>
-  <p id="menuBest"></p>
+  <div class="mTop"><div class="mStat" id="menuBank">💎 0</div><button class="mIcon" id="openSettings" aria-label="Settings">⚙️</button></div>
+  <div class="mLogo"><div class="mBall"></div><h1>ROLLING<span>BALL</span></h1><p id="menuBest"></p></div>
+  <div class="mMain">
+    <button class="mPlay" id="play">Play</button>
+    <button class="mLink hidden" id="playFresh">Start from Level 1</button>
+    <button class="mStory" id="openStory"><span class="mSpark"></span><b>Story</b><small>Spark's journey to the stars</small></button>
+  </div>
+  <nav class="mNav">
+    <button id="openWorlds"><i>🌍</i>Worlds</button>
+    <button id="openModes"><i>🎮</i>Modes</button>
+    <button id="openShop"><i>🛒</i>Shop<em class="dot hidden" id="shopDot"></em></button>
+    <button id="openMaker"><i>✏️</i>Maker</button>
+  </nav>
+  <div id="modes" class="mSheet hidden">
+    <div class="mSheetBox">
+      <h3>Game Modes</h3>
+      <button class="mMode turk" id="playTurkey"><i>🇹🇷</i><span><b>Istanbul</b><small>Run and hop to Sebebi Yar</small></span></button>
+      <button class="mMode time" id="playTime"><i>⏱️</i><span><b>Time Attack</b><small>60 seconds · every 💎 adds time</small></span></button>
+      <button class="mMode mighty" id="playMighty"><i>💀</i><span><b id="mightyName">Mighty Level</b><small id="mightyNote"></small></span></button>
+      <button class="mLink" id="modesClose">Close</button>
+    </div>
+  </div>
 </div>
 
 <div id="over" class="overlay hidden">
@@ -746,12 +784,13 @@ function goMenu() {
 }
 function menuUI() {
   shopDots();
-  $('play').textContent = S.savedLevel > 1 ? `▶ Play · Level ${S.savedLevel}` : 'Play';
+  $('play').textContent = S.savedLevel > 1 ? `Play · Level ${S.savedLevel}` : 'Play';
+  $('menuBank').textContent = '💎 ' + S.bank;
   $('playFresh').classList.toggle('hidden', S.savedLevel <= 1);
   $('playMighty').disabled = !S.mightyOpen;
-  $('playMighty').textContent = S.mightyOpen ? '💀 Mighty Level' : '🔒 Mighty Level';
+  $('mightyName').textContent = S.mightyOpen ? 'Mighty Level' : '🔒 Mighty Level';
   $('mightyNote').textContent = S.mightyOpen ? 'Full speed, hard mode from the start' : `Reach Level ${MIGHTY_LEVEL} to unlock`;
-  $('menuBest').innerHTML = [S.best && 'Best: ' + S.best, S.bestMighty && '💀 Best: ' + S.bestMighty, S.bestTime && '⏱️ Best: ' + S.bestTime, S.bank && '💎 ' + S.bank].filter(Boolean).join('<br>');
+  $('menuBest').innerHTML = [S.best && 'Best ' + S.best, S.bestMighty && '💀 ' + S.bestMighty, S.bestTime && '⏱️ ' + S.bestTime].filter(Boolean).join(' · ');
 }
 // ---------- shop ----------
 // balls are looks only; the Royal Crown also opens the secret Golden Kingdom
@@ -1001,9 +1040,12 @@ addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'ArrowUp' |
 addEventListener('keyup', e => { keys[e.key] = false; });
 $('play').onclick = () => { S.timed = false; start(false); };
 $('playFresh').onclick = () => { S.timed = false; start(false, true); };
-$('playMighty').onclick = () => { S.timed = false; start(true); };
-$('playTime').onclick = () => { S.timed = true; start(false, true); };
-$('playTurkey').onclick = () => { S.timed = false; start(false, false, 'turkey'); };
+$('playMighty').onclick = () => { $('modes').classList.add('hidden'); S.timed = false; start(true); };
+$('openModes').onclick = () => $('modes').classList.remove('hidden');
+$('modesClose').onclick = () => $('modes').classList.add('hidden');
+$('modes').onclick = e => { if (e.target.id === 'modes') $('modes').classList.add('hidden'); };
+$('playTime').onclick = () => { $('modes').classList.add('hidden'); S.timed = true; start(false, true); };
+$('playTurkey').onclick = () => { $('modes').classList.add('hidden'); S.timed = false; start(false, false, 'turkey'); };
 $('again').onclick = () => start();
 $('home').onclick = goMenu;
 $('cont').onclick = revive;
