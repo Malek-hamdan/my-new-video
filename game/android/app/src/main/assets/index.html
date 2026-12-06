@@ -2605,22 +2605,121 @@ function cinePose(g, o) {
 function cineFaceTo(g, x, z) { g.rotation.y = Math.atan2(x - g.position.x, z - g.position.z); }
 function cineSpark() {
   const g = new THREE.Group();
+  const add = (o, tex, col, sc) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(sc); g.add(sp); return sp; };
   const m = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb340, emissiveIntensity: 2, roughness: 0.15, metalness: 0.1 });
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), m); gem.scale.y = 1.45; g.add(gem);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.scale.setScalar(2.4); g.add(glow);
+  const halo = add(0, CINE.glowTex, 0xff9a3c, 5);            // the wide warm haze around her
+  const glow = add(0, CINE.glowTex, 0xffc860, 2.4);          // her glow
+  const rays = [add(0, CINE.rayTex, 0xfff0c8, 3), add(0, CINE.rayTex, 0xffd890, 2.2)];   // star rays, turning slowly
+  const core = add(0, CINE.glowTex, 0xffffff, 0.8);          // the white-hot heart
   const light = new THREE.PointLight(0xffc06a, 1.5, 6, 1.8); g.add(light);
-  g.userData = { gem, glow, light, m };
+  g.userData = { gem, glow, light, m, halo, rays, core, k: 1, heat: 1, ray: 1 };
   return g;
 }
-function cineSparkLit(s, k) {   // 0: out (a grey stone), 1: full light
-  const u = s.userData;
-  u.m.emissiveIntensity = 2.2 * k; u.m.color.setRGB(mix(0.45, 1, k), mix(0.43, 0.82, k), mix(0.48, 0.48, k));
-  u.glow.material.opacity = 0.85 * k; u.glow.scale.setScalar(0.6 + 1.8 * k); u.light.intensity = 1.5 * k;
+// k: 0 out (a grey stone) .. 1 full light (a little more for a flash); heat: 1 white-gold .. 0 a red ember; ray: how long her rays are
+const _hot = [1, 0.93, 0.72], _ember = [1, 0.3, 0.07];
+function cineSparkLit(s, k, heat = 1, ray = 1) {
+  const u = s.userData, c = i => mix(_ember[i], _hot[i], heat), on = Math.min(1, k);
+  u.k = k; u.heat = heat; u.ray = ray;
+  u.m.emissiveIntensity = 2.4 * k; u.m.emissive.setRGB(1, mix(0.28, 0.7, heat), mix(0.05, 0.25, heat));
+  u.m.color.setRGB(mix(0.45, 1, on), mix(0.43, mix(0.45, 0.82, heat), on), mix(0.48, mix(0.2, 0.48, heat), on));
+  u.core.material.color.setRGB(1, mix(0.55, 1, heat), mix(0.25, 1, heat)); u.core.material.opacity = Math.pow(on, 0.7); u.core.scale.setScalar(0.18 + 0.36 * k);
+  u.glow.material.color.setRGB(c(0), c(1) * 0.92, c(2) * 0.8); u.glow.material.opacity = 0.7 * on; u.glow.scale.setScalar(0.4 + 1.3 * k);
+  u.halo.material.color.setRGB(c(0), c(1) * 0.7, c(2) * 0.5); u.halo.material.opacity = 0.13 * on; u.halo.scale.setScalar(1 + 2.4 * k);
+  u.light.color.setRGB(c(0), c(1) * 0.85, c(2) * 0.7); u.light.intensity = 1.5 * k;
+}
+// every frame: the rays turn and twinkle, and little motes of light drift off her
+function cineSparkTick(dt) {
+  const s = CINE.spark; if (!s || !s.visible) return;
+  const u = s.userData, t = CINE.t, tw = 1 + 0.12 * Math.sin(t * 5.3) * Math.sin(t * 3.1);
+  // her light sits a little toward the camera, so the crystal (or a hugging ball) never hides it
+  const wp = s.getWorldPosition(new THREE.Vector3()), to = CINE.cam.position.clone().sub(wp);
+  const off = s.worldToLocal(wp.clone().add(to.normalize().multiplyScalar(0.32)));
+  for (const o of [u.core, u.glow, u.halo, ...u.rays]) o.position.copy(off);
+  u.rays.forEach((r, i) => {
+    r.material.rotation += dt * (i ? -0.22 : 0.15);
+    r.material.opacity = Math.min(1, u.k) * u.ray * (i ? 0.55 : 0.8) * (0.6 + 0.4 * u.heat);
+    r.scale.setScalar((i ? 1.6 : 2.5) * Math.max(0.01, u.ray) * (0.5 + 0.6 * u.k) * (i ? 2 - tw : tw));
+  });
+  if (Math.random() < dt * 9 * Math.min(1, u.k)) {
+    const p = s.getWorldPosition(new THREE.Vector3()), a = rand(0, 6.28);
+    cineBit(p.x, p.y, p.z, u.heat > 0.5 ? 0xffe2a0 : 0xff7a30, Math.cos(a) * 0.35, rand(0.1, 0.5), Math.sin(a) * 0.35, rand(0.6, 1.2), rand(0.05, 0.11), -0.2);
+  }
+}
+// cinematic bloom: bright things spill light over the picture, like a real camera
+function cineBloomInit() {
+  const B = CINE.bloom = {}, gl2 = renderer.capabilities.isWebGL2;
+  const rt = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
+  B.scene = rt(4, 4); B.scene.depthTexture = new THREE.DepthTexture(4, 4); if (gl2) B.scene.samples = 4;
+  B.s1 = rt(2, 2); B.s1b = rt(2, 2);   // a soft copy of the picture, for the out-of-focus parts
+  B.a1 = rt(2, 2); B.b1 = rt(2, 2); B.a2 = rt(1, 1); B.b2 = rt(1, 1);
+  B.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); B.sc = new THREE.Scene();
+  B.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); B.sc.add(B.quad);
+  const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const mat = (fs, uni) => new THREE.ShaderMaterial({ uniforms: uni, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false });
+  B.bright = mat('uniform sampler2D t; uniform float th; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th + 0.3, l), 1.); }', { t: { value: null }, th: { value: 0.82 } });
+  B.blur = mat(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){
+    vec3 c = texture2D(t, vUv).rgb * 0.227;
+    c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * 0.316;
+    c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * 0.070;
+    gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, d: { value: new THREE.Vector2() } });
+  // the film look: focus on the hero, bloom, colour grade (warm or cold), soft vignette, a little grain
+  B.comp = mat(`uniform sampler2D s, sb, dep, b1, b2; uniform float k1, k2, near, far, focus, range, warm, time, asp; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      float d = texture2D(dep, vUv).x, z = near * far / (far - d * (far - near));
+      float coc = smoothstep(0.0, 1.0, abs(z - focus) / range);
+      vec3 c = mix(texture2D(s, vUv).rgb, texture2D(sb, vUv).rgb, coc);
+      c += texture2D(b1, vUv).rgb * k1 + texture2D(b2, vUv).rgb * k2;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.08 - 0.25 * max(0., -warm));
+      c *= mix(vec3(1.0), warm > 0. ? vec3(1.08, 1.0, 0.86) : vec3(0.86, 0.95, 1.12), abs(warm));
+      c = (c - 0.5) * 1.06 + 0.5;
+      vec2 q = (vUv - 0.5) * vec2(asp, 1.); c *= 1.0 - 0.55 * smoothstep(0.35, 1.0, length(q) * 1.25);
+      c += (hash(vUv * 731. + time) - 0.5) * 0.035;
+      gl_FragColor = vec4(c, 1.); }`,
+    { s: { value: null }, sb: { value: null }, dep: { value: null }, b1: { value: null }, b2: { value: null }, k1: { value: 0.55 }, k2: { value: 0.75 },
+      near: { value: 0.1 }, far: { value: 300 }, focus: { value: 5 }, range: { value: 6 }, warm: { value: 0 }, time: { value: 0 }, asp: { value: 0.5 } });
+}
+function cineRender(cam) {
+  if (!CINE.bloom) cineBloomInit();
+  const B = CINE.bloom, sz = renderer.getDrawingBufferSize(new THREE.Vector2()), w = sz.x, h = sz.y;
+  if (B.w !== w || B.h !== h) {
+    B.w = w; B.h = h; B.scene.setSize(w, h);
+    const w1 = Math.max(1, w >> 2), h1 = Math.max(1, h >> 2), w2 = Math.max(1, w >> 3), h2 = Math.max(1, h >> 3);
+    B.a1.setSize(w1, h1); B.b1.setSize(w1, h1); B.a2.setSize(w2, h2); B.b2.setSize(w2, h2); B.s1.setSize(w1, h1); B.s1b.setSize(w1, h1);
+  }
+  const pass = (m, to) => { B.quad.material = m; renderer.setRenderTarget(to); renderer.render(B.sc, B.cam); };
+  renderer.setRenderTarget(B.scene); renderer.render(CINE.scene, cam);
+  B.bright.uniforms.t.value = B.scene.texture; pass(B.bright, B.a1);
+  const blur = (src, tmp, rw, rh, sp) => {
+    B.blur.uniforms.t.value = src.texture; B.blur.uniforms.d.value.set(sp / rw, 0); pass(B.blur, tmp);
+    B.blur.uniforms.t.value = tmp.texture; B.blur.uniforms.d.value.set(0, sp / rh); pass(B.blur, src);
+  };
+  blur(B.a1, B.b1, B.a1.width, B.a1.height, 1);
+  B.blur.uniforms.t.value = B.a1.texture; B.blur.uniforms.d.value.set(0, 0); pass(B.blur, B.a2);   // down to an eighth
+  blur(B.a2, B.b2, B.a2.width, B.a2.height, 1.4); blur(B.a2, B.b2, B.a2.width, B.a2.height, 2.2);
+  B.blur.uniforms.t.value = B.scene.texture; B.blur.uniforms.d.value.set(0, 0); pass(B.blur, B.s1);   // the soft copy
+  blur(B.s1, B.s1b, B.s1.width, B.s1.height, 1); blur(B.s1, B.s1b, B.s1.width, B.s1.height, 1.8);
+  const U = B.comp.uniforms, hp = CINE.hero.getWorldPosition(new THREE.Vector3());
+  U.s.value = B.scene.texture; U.sb.value = B.s1.texture; U.dep.value = B.scene.depthTexture; U.b1.value = B.a1.texture; U.b2.value = B.a2.texture;
+  U.near.value = cam.near; U.far.value = cam.far; U.asp.value = w / h; U.time.value = (CINE.t % 10) * 0.37;
+  const f = cam.position.distanceTo(hp);   // focus on the ball
+  U.focus.value = f; U.range.value = Math.max(2.5, f * 1.4);
+  U.warm.value = CINE.sc && CINE.sc.grade ? CINE.sc.grade(CINE.t) : 0;
+  pass(B.comp, null);
 }
 function cineInit() {
   if (CINE.scene) return;
   renderer.localClippingEnabled = true;
+  CINE.rayTex = canvasTex(256, 256, (g, w) => {   // a star: long thin rays, four big and four small
+    g.translate(128, 128);
+    for (let i = 0; i < 8; i++) {
+      const L = i % 2 ? 70 : 126, W = i % 2 ? 2.2 : 3.2, gr = g.createLinearGradient(0, 0, L, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, -W); g.lineTo(L, 0); g.lineTo(0, W); g.fill(); g.rotate(Math.PI / 4);
+    }
+  });
   CINE.glowTex = canvasTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
   const sc = CINE.scene = new THREE.Scene();
   sc.background = new THREE.Color(0x05040f); sc.fog = new THREE.Fog(0x05040f, 18, 70);
@@ -2652,6 +2751,19 @@ function cineInit() {
   CINE.star = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   CINE.star.position.set(3, 22, -60); sc.add(CINE.star);
   CINE.bits = [];
+  { const n = 160, pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = rand(-1, 1);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    CINE.dust = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.05, map: CINE.glowTex, color: 0xffe6b8, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    CINE.dust.userData.base = pos.slice(); sc.add(CINE.dust); }
+}
+function cineDust(t, at) {   // motes drifting slowly in a box around the camera's subject
+  const d = CINE.dust; if (!d) return;
+  const p = d.geometry.attributes.position.array, b = d.userData.base;
+  for (let i = 0; i < p.length; i += 3) {
+    const k = i * 0.37;
+    p[i] = b[i] * 4 + Math.sin(t * 0.21 + k) * 0.5; p[i + 1] = (b[i + 1] * 0.5 + 0.5) * 3 + ((t * 0.06 + k) % 1) * 0.6; p[i + 2] = b[i + 2] * 4 + Math.cos(t * 0.17 + k) * 0.5;
+  }
+  d.geometry.attributes.position.needsUpdate = true; d.position.set(at[0], 0, at[2]);
 }
 function cineVillage(sc) {
   const v = new THREE.Group(); sc.add(v); CINE.sets.village = v;
@@ -2786,6 +2898,7 @@ const CINE_END = {
 // ---- the first scene: a strong light wakes the ball; it is Spark, a fallen star. They talk, and she asks:
 // race me, or follow my light? (music: Kara Sevda, 57 s; the choice waits at the end) ----
 const CINE_START = {
+  grade: () => 0.3,
   len: 55, song: 'start', set: 'village', choice: true,
   cam: [
     { t: 0, p: [1.5, 3.2, 8.5], l: [0, 1, 0] }, { t: 5, p: [0.6, 1.8, 5.8], l: [0, 1.1, 0] },
@@ -2899,6 +3012,7 @@ function raceInit() {
   RACE.G = RACE.at(RACE.H, 31); RACE.Send = RACE.at(RACE.S, 34); RACE.Hstop = RACE.at(RACE.H, 37);
 }
 const CINE_RACE = {
+  grade: t => mix(0.3, -0.55, sstep(70, 77, t)),
   len: 86, song: 'farewell', set: 'race', lesson: true, title: 'Some people give you their light<br>so you can finish the race.<br><b>Thank them while they are still beside you.</b>',
   play(t, dt) {
     raceInit();
@@ -2925,10 +3039,23 @@ const CINE_RACE = {
     Sp.position.set(...sp); Sp.rotation.y = t * (t < 34 ? 2.2 : t < 74 ? 0.6 : 0.05); Sp.rotation.z = t > 34 && t < 47.5 ? 1.2 : 0;
     let lit = t < 15 ? 1 : t < 22 ? 0.75 + 0.2 * Math.sin(t * 13) * Math.sin(t * 5.1) : mix(0.8, 0.22, sstep(23, 28, t));
     if (t > 28) lit = 0.22 + 0.06 * Math.sin(t * 9) * Math.sin(t * 2.7);
-    lit = mix(lit, 0.75, sstep(63, 65, t)); lit = mix(lit, 0, sstep(72.6, 74.6, t));
-    cineSparkLit(Sp, clamp(lit, 0, 1));
+    lit = mix(lit, 0.8, sstep(63, 65, t));
+    let heat = 1, ray = 1;
+    if (t > 63) {   // her last minutes: steady, then a candle running out, a red ember, one last breath of light, and out
+      const n = Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1) * Math.sin(t * 23.7 + 2), fl = sstep(66, 73.2, t);
+      lit *= 1 - fl * 0.4 + n * (0.08 + fl * 0.4);
+      heat = mix(1, 0.3, sstep(69.5, 73.4, t)); ray = 1 - sstep(68.5, 72.8, t);
+      const ember = sstep(73, 73.5, t), pulse = Math.exp(-Math.pow((t - 73.85) / 0.16, 2)), out = sstep(74.0, 74.5, t);
+      lit = mix(lit, 0.18 + 0.04 * n, ember); heat = mix(heat, 0.1, ember);
+      lit += pulse * 0.65; heat = mix(heat, 0.85, pulse); ray = Math.max(ray, pulse * 0.7);
+      lit *= 1 - out; heat *= 1 - out;
+      if (t > 73.9 && t < 74.25 && Math.random() < dt * 90) { const a = rand(0, 6.28); cineBit(Sp.position.x, Sp.position.y, Sp.position.z, 0xffc070, Math.cos(a) * rand(0.6, 1.6), rand(0.2, 1.4), Math.sin(a) * rand(0.6, 1.6), rand(0.5, 1), rand(0.06, 0.12), 1); }
+      if (t > 74.1 && t < 75.6 && Math.random() < dt * 14) cineBit(Sp.position.x + rand(-0.06, 0.06), Sp.position.y + 0.1, Sp.position.z, 0xff6a20, rand(-0.12, 0.12), rand(0.35, 0.7), rand(-0.12, 0.12), rand(1.4, 2.6), rand(0.04, 0.08), -0.15);
+      if (t > 74.2 && t < 77.5 && Math.random() < dt * 22) cineBit(Sp.position.x + rand(-0.04, 0.04), Sp.position.y + 0.12, Sp.position.z, 0x2c2a33, rand(-0.06, 0.06) + Math.sin(t * 2) * 0.08, rand(0.25, 0.45), rand(-0.06, 0.06), rand(2, 3), rand(0.18, 0.32), -0.05);
+    }
+    cineSparkLit(Sp, Math.max(0, lit), clamp(heat, 0, 1), clamp(ray, 0, 1));
     // her light going into the ball, and the glow it keeps
-    const aura = sstep(23, 28.5, t) * (t > 34 ? 0.8 : 1) * (1 + 0.15 * Math.sin(t * 3));
+    const aura = sstep(23, 28.5, t) * (t > 34 ? 0.8 : 1) * (1 + 0.15 * Math.sin(t * 3)) * (1 - 0.6 * sstep(46, 49, t)) * (1 - 0.6 * sstep(73.6, 75.5, t));   // softer while he holds her, so her own light reads
     u.aura.material.opacity = 0.95 * aura; u.aura.scale.setScalar(3.4 + aura * 1.4); u.auraL.intensity = 2 * aura;
     if (t > 23 && t < 28.5 && Math.random() < dt * 60) {
       const k = Math.random(); cineBit(mix(Sp.position.x, H.position.x, k), mix(Sp.position.y, H.position.y, k) + rand(-0.2, 0.2), mix(Sp.position.z, H.position.z, k), 0xffd27a, (H.position.x - Sp.position.x) * 2, 0.2, -12, 0.35, rand(0.12, 0.25), 0);
@@ -3027,6 +3154,7 @@ function followInit() {
   FOLLOW.Sfall = FOLLOW.at(FOLLOW.S, 30) + 4; FOLLOW.Hstop = FOLLOW.at(FOLLOW.H, 38);
 }
 const CINE_FOLLOW = {
+  grade: t => mix(0.15, -0.55, sstep(70, 77, t)),
   len: 86, song: 'farewell', set: 'race', lesson: true, title: "Don't spend your life chasing<br>the ones who light your way.<br><b>Walk beside them while you can.</b>",
   play(t, dt) {
     followInit();
@@ -3155,7 +3283,7 @@ function cineStep(dt) {
   CINE.t = CINE.src && AC && AC.state === 'running' ? Math.max(0, AC.currentTime - CINE.t0) : CINE.t + dt;
   CINE.dt = dt;
   const hands = CINE.hero.userData.hands, before = hands.map(h => h.position.clone());
-  sc.play(CINE.t, dt); cineBits(dt);
+  sc.play(CINE.t, dt); cineSparkTick(dt); cineBits(dt);
   if (!CINE.snap) hands.forEach((h, k) => h.position.lerpVectors(before[k], h.position, 1 - Math.exp(-dt * 7)));
   for (const a of [CINE.hero, CINE.shadow]) a.userData.hands.forEach((h, k) => {
     const s = k ? 1 : -1, w = CINE.snap ? 1 : 1 - Math.exp(-dt * 5);
@@ -3171,7 +3299,8 @@ function cineStep(dt) {
   const c = sc.cam ? cinePath(sc.cam, CINE.t) : CINE.camAt, cam = CINE.cam;
   cam.aspect = camera.aspect; cam.updateProjectionMatrix();
   cam.position.set(...c.p); cam.lookAt(...c.l);
-  renderer.render(CINE.scene, cam);
+  cineDust(CINE.t, c.l);
+  cineRender(cam);
   if (CINE.t >= sc.len && !sc.choice) cineStop();
 }
 $('cineSkip').onclick = () => { if (CINE.sc && CINE.sc.choice) { if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; } CINE.t = CINE.sc.len; } else cineStop(); };
