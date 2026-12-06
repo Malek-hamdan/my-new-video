@@ -419,13 +419,18 @@ function musicStart(pos) {
   M.gain.gain.cancelScheduledValues(a.currentTime); M.gain.gain.setValueAtTime(muted ? 0 : 0.7, a.currentTime);
   const src = a.createBufferSource(); src.buffer = song.buf; src.connect(M.gain);
   M.t0 = a.currentTime + 0.05; src.start(M.t0, Math.max(0, pos));
+  const f = SONG_FADE[S.wid || 0];
+  if (f && pos < f[1]) { const g = M.gain.gain, v = muted ? 0 : 0.7; g.setValueAtTime(v, M.t0 + Math.max(0, f[0] - pos)); g.linearRampToValueAtTime(0, M.t0 + f[1] - pos); }
   M.src = src; M.on = true;
 }
 function musicPos(dt) {
   if (M.on && AC && AC.state === 'running') return M.pos0 + Math.max(0, AC.currentTime - M.t0);
   M.fpos += dt; return M.fpos;
 }
+// where a song's own recording runs out (Kara Sevda's clip is over by 50.4 s): it fades out before that
+const SONG_FADE = { 0: [46.5, 50.4] };
 function musicStop(fade) {
+  if (M.tail) { try { M.tail.stop(); } catch (e) {} M.tail = null; }
   if (!M.src) return;
   const src = M.src, now = AC.currentTime; M.src = null; M.on = false;
   if (fade) { M.gain.gain.setTargetAtTime(0, now, 0.08); src.stop(now + 0.5); } else src.stop();
@@ -437,6 +442,16 @@ function runMusicStop(fade) {
   if (!RM.src) return;
   const src = RM.src, now = AC.currentTime; RM.src = null;
   if (fade) { RM.gain.gain.setTargetAtTime(0, now, 0.4); src.stop(now + 2); } else src.stop();
+}
+// the Rhythm World is over but its song is not: it plays on to its end, fading out, and nothing waits on it
+function musicRelease() {
+  if (!M.src) return;
+  const src = M.src, now = AC.currentTime, pos = M.pos0 + Math.max(0, now - M.t0);
+  const f = SONG_FADE[S.wid || 0], last = f ? f[1] : src.buffer.duration, left = Math.max(0.4, last - pos);
+  const g = M.gain.gain, from = f && pos < f[0] ? now + (f[0] - pos) : now + Math.max(0, left - 3);   // full volume until the last 3 s
+  g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setValueAtTime(g.value, from); g.linearRampToValueAtTime(0, now + left);
+  src.stop(now + left + 0.05);
+  M.src = null; M.on = false; M.tail = src; src.onended = () => { if (M.tail === src) M.tail = null; };
 }
 const RMpos = () => RM.src && AC ? RM.pos0 + Math.max(0, AC.currentTime - RM.t0) : null;   // where the run's song is now
 function runMusicStart(at) {
@@ -3027,6 +3042,7 @@ function dropEdge() {
 function startDrop() {
   const b = ball, i = Math.floor(b.z / ROW);
   S.world = 'drop'; S.wt = 0; S.launched = 0;
+  for (const k of ['rocket', 'giant', 'cube']) if (b[k] > 0) untransform(k);   // the leap is made as a ball
   if (!(curW() && curW().oneSong)) runMusicStop(true);
   for (const c of cars) if (c.mesh) scene.remove(c.mesh);
   cars = [];
@@ -3083,7 +3099,8 @@ function enterRhythm() {
   const b = ball, w = curW();
   S.world = 'rhythm';
   // power-ups do nothing among the tiles, so they end here rather than sit frozen on screen
-  Object.assign(b, { x: 0, y: 0, vy: 0, fall: false, air: true, hole: null, shield: 0, magnet: 0, slow: 0, double: 0, five: 0 });
+  Object.assign(b, { x: 0, y: 0, vy: 0, fall: false, air: true, hole: null, shield: 0, magnet: 0, slow: 0, double: 0, five: 0, rocket: 0, giant: 0, cube: 0 });
+  S.camLift = 0;
   cam = { back: CAM_BACK, h: CAM_H, roll: 0, jolt: 0, joltV: 0 };
   if (!HOP.tiles.length) buildHop(b.z);
   if (w && w.oneSong && RM.src) {   // hand the playing song over to the Rhythm World's clock, without a break
@@ -3132,7 +3149,7 @@ function buildHop(z0, off) {
 function exitRhythm() {
   const b = ball;
   if (curW()) return worldComplete();
-  musicStop(true); hopClear();
+  musicRelease(); hopClear();
   S.world = 'run';
   // back on the track at the next level, with a calm stretch to get going again
   const i = Math.floor(b.z / ROW);
@@ -3148,7 +3165,7 @@ function exitRhythm() {
 function worldComplete() {
   ghostSave();
   const w = curW(), first = !S.wDone.includes(S.wid);
-  musicStop(true); hopClear();
+  musicRelease(); hopClear();
   if (first) { S.wDone.push(S.wid); save('rb_wdone', JSON.stringify(S.wDone)); S.gems += w.reward; }
   save('rb_wlv_' + S.wid, 1);
   S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
