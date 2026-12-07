@@ -60,8 +60,8 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .big{font-size:64px;font-weight:900;line-height:1}
 #msg{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:min(40px,9vw);white-space:pre-line;line-height:1.25;font-weight:900;color:#fff;text-shadow:0 4px 14px #000;pointer-events:none;opacity:0;transform:scale(.6);transition:transform .25s cubic-bezier(.2,1.6,.4,1),opacity .3s}
 #msg.show{opacity:1;transform:scale(1)}
-#sparkTalk{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 92px);transform:translate(-50%,-8px);max-width:86vw;padding:7px 14px;border-radius:16px;background:rgba(12,8,30,.62);backdrop-filter:blur(6px);color:#fff;font-size:15px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;z-index:5}
-#sparkTalk.show{opacity:1;transform:translate(-50%,0)}#sparkTalk b{display:block;font-size:11px;letter-spacing:.12em;color:#ffd27a}#sparkTalk.ball b{color:#7cc6fe}
+#sparkTalk{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 134px);transform:translate(-50%,-8px);max-width:86vw;padding:7px 14px;border-radius:16px;background:rgba(12,8,30,.62);backdrop-filter:blur(6px);color:#fff;font-size:15px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;z-index:5}
+#sparkTalk.show{opacity:1;transform:translate(-50%,0)}#sparkTalk.shadow b{color:#b49cff}#sparkTalk{z-index:200}#sparkTalk b{display:block;font-size:11px;letter-spacing:.12em;color:#ffd27a}#sparkTalk.ball b{color:#7cc6fe}
 #flash{position:fixed;inset:0;background:radial-gradient(circle,#fff 0%,#c8b6ff 40%,#3a0ca3 100%);opacity:0;pointer-events:none;transition:opacity .6s;z-index:3}
 #flash.on{opacity:1;transition:opacity .35s}
 #heat{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 60%,transparent 35%,rgba(255,110,30,.35) 65%,rgba(255,60,10,.75) 100%);z-index:2}
@@ -1007,11 +1007,12 @@ function revive() {
   $('over').classList.add('hidden');
   S.phase = 'play'; S.combo = 0;
   sfx.power(); buzz([20, 30, 20]); say(`Second chance! ❤️\n-${cost} 💎`, '#ff5fa2');
-  runMusicStart(); hud();
+  runMusicStart(); hud(); sparkEvent('cont', 2);
 }
 function end(fell) {
   if (S.phase !== 'play') return;
   S.phase = 'ending'; S.endT = fell ? 1.6 : 0.9; S.endFell = fell;
+  sparkEvent(fell ? 'fall' : 'crash', 2);
   musicStop(true); runMusicStop(true);
 }
 function showOver(fell) {
@@ -1389,6 +1390,7 @@ function step(dt) {
           if (b.magnet > 0 || (pet && Math.abs(gx - b.x) < 1.8 && gz - b.z < 5)) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }   // the magnet, or the pet
           if (Math.abs(gx - b.x) < 0.65 && Math.abs(gz - b.z) < 0.7 && b.y < 1.2) {
             S.gems += gemValue(); S.gemsGot++; sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
+            if (SP.on && ++SP.gemN % 18 === 0) sparkEvent('gems', 1, 0.6);
             hideGemMesh(r2, k);
             burst(gx, 0.6, gz, [0x80ffdb, 0xffffff, 0x4cc9f0], 12, 2.5);
             return false;
@@ -1993,7 +1995,7 @@ function nearMiss(key) {
   if (S.nmKey === key || S.world !== 'run' || time - S.nmT < 3) { S.nmKey = key; return; }
   S.nmKey = key; S.nmT = time; S.slowmo = 0.6;
   say('Close call! 😮', '#9fd8ff'); tone(420, 0.6, 'sine', 0.2, 90); noise(0.5, 0.25, 600); buzz(25);
-  if (SP.on && Math.random() < 0.5) sparkBit(['close'], true);
+  sparkEvent('close', 1, 0.6);
 }
 // ---------- the ball's trail ----------
 // glowing specks laid along the ball's path (filling the gap at high speed), fading and shrinking away
@@ -2182,7 +2184,7 @@ const CHAPTERS = [
 const STAGES = CHAPTERS.flatMap((ch, c) => Array.from({ length: 6 }, (_, k) => {
   const idx = c * 6 + k, base = ch.wid ? WORLDS[ch.wid] : {}, boss = k === 5;
   const w = Object.assign({}, base, { n: ch.n, icon: ch.icon, levels: 1, runSong: null, oneSong: false,
-    len: boss ? 1e6 : 650 + k * 90 + c * 40, mul: 1 + idx * 0.025, cap: 30 + idx * 1.1, hard: Math.min(0.9, 0.04 + idx * 0.03), calm: boss });
+    len: boss ? 1e6 : 650 + k * 90 + c * 40, mul: (1 + idx * 0.025) * (boss && c === CHAPTERS.length - 1 ? 1.28 : 1), cap: (30 + idx * 1.1) * (boss && c === CHAPTERS.length - 1 ? 1.22 : 1), hard: Math.min(0.9, 0.04 + idx * 0.03), calm: boss });
   return { idx, c, k, boss, w, label: `${ch.icon} ${c + 1}-${k + 1}` };
 }));
 (() => { if (load('rb_storyV') === '2') return; const a = loadJSON('rb_story', []); if (a.length > 18) { const n = a.slice(0, 18).concat(Array(6).fill(0), a.slice(18)); save('rb_story', JSON.stringify(n)); } save('rb_storyV', '2'); })();
@@ -2244,6 +2246,7 @@ function stageComplete() {
   $('sdStars').innerHTML = [0, 1, 2].map(k => k < stars ? '⭐' : '<i>⭐</i>').join('');
   $('sdInfo').innerHTML = info + `<br>You have ${S.bank} 💎`;
   $('stDone').classList.remove('hidden'); hud();
+  if (!S.custom && !S.story.boss) sparkEvent('stage', 2);
   if (!S.custom && S.story.boss && S.story.c === CHAPTERS.length - 1) {
     $('stDone').classList.add('hidden');
     cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => { $('stDone').classList.remove('hidden'); });
@@ -2279,11 +2282,39 @@ function makeBoss(col, glow) {
   g.userData.mat = m; g.userData.mouth = mouth; g.scale.setScalar(1.25);
   return g;
 }
+// the Shadow as the last boss: a dark smoky body, burning violet eyes, long claws, and a crooked grin
+function makeShadowBoss() {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x0b0912, roughness: 0.9, metalness: 0, emissive: 0x2a1050, emissiveIntensity: 0.15 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 28, 20), m); g.add(body);
+  const glowT = canvasTex(64, 64, (c, w) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0x6a3aff, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); aura.scale.setScalar(7.5); aura.position.z = -0.6; g.add(aura);
+  // smoke clinging to it: dark puffs that drift and breathe
+  const puffs = [];
+  for (let i = 0; i < 14; i++) {
+    const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0x05030a, transparent: true, opacity: 0.85, depthWrite: false }));
+    p.userData = { a: Math.random() * 6.28, r: 1.2 + Math.random() * 0.7, y: (Math.random() - 0.5) * 2.2, s: 1.4 + Math.random() * 1.3, v: 0.4 + Math.random() * 0.8 };
+    g.add(p); puffs.push(p);
+  }
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xc9b8ff });
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 10), eyeM); e.scale.set(1.25, 0.55, 0.4); e.position.set(sx * 0.55, 0.35, 1.38); e.rotation.z = sx * 0.35; g.add(e);
+    const eg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0x9d7cff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })); eg.scale.setScalar(1.3); eg.position.set(sx * 0.55, 0.35, 1.5); g.add(eg);
+    // a long clawed arm
+    const arm = new THREE.Group(); arm.position.set(sx * 1.35, -0.3, 0.4); g.add(arm);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.8, 8), m); fore.rotation.z = sx * 1.1; fore.position.set(sx * 0.7, -0.3, 0.3); arm.add(fore);
+    for (let k = -1; k <= 1; k++) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.7, 6), m); cl.position.set(sx * 1.45, -0.75, 0.45 + k * 0.18); cl.rotation.set(0.5, 0, sx * 2.3); arm.add(cl); }
+    (g.userData.wings = g.userData.wings || []).push([arm, sx]);
+  }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 20, Math.PI * 0.8), new THREE.MeshBasicMaterial({ color: 0x8a6cff })); mouth.rotation.z = Math.PI * 1.1; mouth.position.set(0, -0.35, 1.35); g.add(mouth);
+  g.userData.mat = m; g.userData.mouth = mouth; g.userData.puffs = puffs; g.userData.aura = aura; g.scale.setScalar(1.15);
+  return g;
+}
 function bossStart(ch) {
   const [name, col, glow] = ch.boss, key = name;
-  const mesh = bossModels[key] || (bossModels[key] = makeBoss(col, glow));
+  const shadow = name === 'The Shadow', mesh = bossModels[key] || (bossModels[key] = shadow ? makeShadowBoss() : makeBoss(col, glow));
   scene.add(mesh);
-  S.boss = { name, hp: 4 + S.story.c, max: 4 + S.story.c, mesh, glow, t: 3, orbT: 2.5, fire: [], orbs: [], bolts: [], dead: 0, flash: 0, x: 0, rate: 1 + S.story.c * 0.12 };
+  S.boss = { name, hp: shadow ? 14 : 4 + S.story.c, max: shadow ? 14 : 4 + S.story.c, mesh, glow, t: 3, orbT: 2.5, fire: [], orbs: [], bolts: [], dead: 0, flash: 0, x: 0, rate: shadow ? 2.1 : 1 + S.story.c * 0.12, shadow, waveT: 6 };
+  sparkHush(); setTimeout(() => sparkSay(shadow ? 'sh_start' : 'boss', 2), 1200);
   $('bossName').textContent = '🐲 ' + name; $('bossHp').style.width = '100%'; $('bossBar').classList.remove('hidden');
   tone(70, 1.4, 'sawtooth', 0.3, 40); noise(1.2, 0.4, 300); S.shake = 0.4; buzz([80, 40, 160]);
 }
@@ -2296,18 +2327,33 @@ const bossPos = (B, v) => Wp(B.x, 5.2 + Math.sin(time * 1.6) * 0.5, ball.z + 22,
 function bossStep(dt) {
   const B = S.boss, b = ball;
   if (B.dead) { if ((B.dead -= dt) <= 0) { bossClear(); stageComplete(); } return; }
-  B.x = Math.sin(time * 0.6) * 1.7;
+  B.x = B.shadow ? Math.sin(time * 1.25) * 2 + Math.sin(time * 2.9) * 0.4 : Math.sin(time * 0.6) * 1.7;
+  // the Shadow's wall of darkness: every lane but one closes, and the gap is never in the same place
+  if (B.shadow && (B.waveT -= dt) <= 0) {
+    B.waveT = rand(4.5, 6.5) * (0.6 + 0.4 * B.hp / B.max);
+    const j = Math.floor((b.z + b.speed * 1.1 + 10) / ROW), r = rowAt(j), free = [0, 1, 2, 3, 4].filter(c => r.cells[c] === FLOOR);
+    if (free.length >= 2) {
+      const gap = free[ri(0, free.length - 1)], at = bossPos(B, new THREE.Vector3());
+      for (const c of free) if (c !== gap) {
+        const mesh = new THREE.Mesh(GEO.lamp, new THREE.MeshBasicMaterial({ color: 0x7a4dff })); mesh.scale.setScalar(0.45);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 24), new THREE.MeshBasicMaterial({ color: 0x9d5cff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+        ring.rotation.x = -Math.PI / 2; Wp(c - HALF + 0.5, 0.03, j * ROW + 1, ring.position);
+        scene.add(mesh, ring); B.fire.push({ c, j, t: 1.05, t0: 1.05, from: at.clone(), mesh, ring });
+      }
+      tone(55, 0.9, 'sawtooth', 0.22, 30); noise(0.8, 0.35, 220); B.roar = 0.8; S.shake = Math.max(S.shake, 0.15);
+    }
+  }
   // attack: rocks onto one to three lanes ahead, always leaving two lanes clear
   if ((B.t -= dt) <= 0) {
     B.t = rand(1.5, 2.5) * (0.55 + 0.45 * B.hp / B.max) / B.rate;
     const j = Math.floor((b.z + b.speed * 1.3 + 8) / ROW), r = rowAt(j), free = [0, 1, 2, 3, 4].filter(c => r.cells[c] === FLOOR).sort(() => Math.random() - 0.5);
-    const n = Math.min(free.length - 2, ri(1, B.hp <= B.max / 2 ? 3 : 2));
+    const n = Math.min(free.length - (B.shadow && B.hp <= B.max / 2 ? 1 : 2), ri(B.shadow ? 2 : 1, B.hp <= B.max / 2 ? 3 : 2));
     const at = bossPos(B, new THREE.Vector3());
     for (let k = 0; k < n; k++) {
       const c = free[k], mesh = new THREE.Mesh(GEO.lamp, new THREE.MeshBasicMaterial({ color: 0xff7a1a })); mesh.scale.setScalar(0.45);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 24), new THREE.MeshBasicMaterial({ color: 0xff2e3a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; Wp(c - HALF + 0.5, 0.03, j * ROW + 1, ring.position);
-      scene.add(mesh, ring); B.fire.push({ c, j, t: 1.15, t0: 1.15, from: at.clone(), mesh, ring });
+      scene.add(mesh, ring); B.fire.push({ c, j, t: B.shadow ? 0.85 : 1.15, t0: B.shadow ? 0.85 : 1.15, from: at.clone(), mesh, ring });
     }
     if (n > 0) { tone(140, 0.4, 'sawtooth', 0.12, 60); B.roar = 0.4; }
   }
@@ -2320,7 +2366,7 @@ function bossStep(dt) {
   B.fire = B.fire.filter(f => f.t > 0);
   // power orbs on a clear lane ahead
   if ((B.orbT -= dt) <= 0) {
-    B.orbT = rand(3.2, 4.8);
+    B.orbT = B.shadow ? rand(2.3, 3.3) : rand(3.2, 4.8);
     const j = Math.floor((b.z + 75) / ROW), r = rowAt(j), free = [0, 1, 2, 3, 4].filter(c => r.cells[c] === FLOOR);
     if (free.length) {
       const c = free[ri(0, free.length - 1)], mesh = new THREE.Group();
@@ -2350,7 +2396,7 @@ function bossStep(dt) {
       B.dead = 2.4; say(`${B.name}\ndefeated! 🏆`, '#ffd166'); B.t = 99; B.orbT = 99;
       for (const f of B.fire) scene.remove(f.mesh, f.ring); B.fire = [];
       tone(60, 2, 'sawtooth', 0.3, 30); noise(2, 0.6, 400); buzz([100, 50, 100, 50, 300]);
-    } else say(`Hit! 💥 ${B.hp} left`, '#ffd166');
+    } else { say(`Hit! 💥 ${B.hp} left`, '#ffd166'); sparkSay(B.shadow ? (B.hp <= 2 && !B.lowSaid && (B.lowSaid = 1) ? 'sh_low' : 'sh_hit') : 'bosshit', 1, B.hp <= 2 ? 1 : 0.65); }
     return false;
   });
 }
@@ -2360,7 +2406,13 @@ function bossRender(dt) {
   bossPos(B, m.position);
   if (B.dead) { m.position.y -= (2.4 - B.dead) * 3; m.rotation.z += dt * 3; if (Math.random() < 0.6) { burst(B.x, 4, b.z + 22, [B.glow, 0xffffff, 0xff6a00], 3, 5); smoke(B.x, 4, b.z + 22, 1, 0x555560, 1.5, 1.2); } }
   else m.lookAt(Wp(b.x, b.y + 1, b.z));
-  for (const [w, s] of m.userData.wings) w.rotation.y = s * 0.5 * Math.sin(time * 7);
+  if (m.userData.puffs) {
+    for (const p of m.userData.puffs) { const d = p.userData; d.a += dt * d.v; p.position.set(Math.cos(d.a) * d.r, d.y + Math.sin(time * 1.3 + d.a) * 0.3, Math.sin(d.a) * d.r * 0.6 - 0.3); p.scale.setScalar(d.s * (1 + 0.15 * Math.sin(time * 2 + d.a))); }
+    m.userData.aura.material.opacity = 0.35 + 0.15 * Math.sin(time * 3) + B.flash;
+    for (const [w, s] of m.userData.wings) { w.rotation.z = s * (0.25 * Math.sin(time * 2.2) + B.roar * 0.8); w.rotation.x = -0.3 * Math.sin(time * 1.7); }
+    if (!B.dead && Math.random() < dt * 14) smoke(B.x + rand(-1.5, 1.5), 4.6 + rand(-1, 1), b.z + 22 + rand(-1, 1), 1, 0x120a1e, 1.6, 1.4);
+    m.position.y -= Math.pow(Math.max(0, Math.sin(time * 0.9)), 6) * 2.2;   // now and then it swoops down at you
+  } else for (const [w, s] of m.userData.wings) w.rotation.y = s * 0.5 * Math.sin(time * 7);
   B.flash = Math.max(0, B.flash - dt); B.roar = Math.max(0, (B.roar || 0) - dt);
   m.userData.mat.emissiveIntensity = 0.15 + B.flash * 2.5; m.userData.mouth.scale.setScalar(1 + B.roar * 2);
   const v = new THREE.Vector3();
@@ -3505,6 +3557,7 @@ async function cineLoadVoice(id) {
   } catch (e) {}
 }
 async function cinePlay(name, done) {
+  sparkHush();
   cineInit();
   const sc = SCENES[name];
   CINE.name = name; CINE.sc = sc; CINE.snap = true; CINE.done = done; CINE.t = 0; CINE.said = null; CINE.on = true;
@@ -3577,10 +3630,6 @@ for (const [id, mode] of [['chRace', 'race'], ['chFollow', 'follow']]) $(id).onc
 // In the story she is with you: racing beside you (Race) or flying ahead to show the way (Follow).
 // From Fire Mountain on her light grows weaker, chapter by chapter. Now and then she (or the ball) says something, laughing.
 const SP = { on: false, g: null, x: 0, side: 1, trail: [], buf: {}, talkT: 0, busy: 0, bits: 0 };
-const SP_TALK = {
-  race: [['slow', 'cheat'], ['catch'], ['fun'], ['jump'], ['beat', 'again'], ['shiny']],
-  follow: [['faster'], ['wait', 'catch'], ['fun'], ['shiny'], ['jump']],
-  dim: [['dim', 'dont'], ['ok']] };
 function sparkBuild() {
   const g = new THREE.Group();
   const soft = canvasTex(64, 64, (c, w) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.22, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
@@ -3600,8 +3649,8 @@ function sparkBegin() {
   if (SP.on && !SP.g) sparkBuild();
   if (SP.g) { SP.g.visible = SP.pool.visible = false; for (const t of SP.trail) { t.life = 0; t.s.material.opacity = 0; } }
   SP.x = ball ? ball.x : 0; SP.lead = SP.mode === 'race' ? 0 : 7; SP.bits = 0; SP.busy = 0; $('sparkTalk').classList.remove('show');
-  SP.talkT = time + 2.2; SP.first = true;
-  if (SP.on) sparkLoadTalk();
+  SP.talkT = time + 9; SP.ahead = 0; SP.gemN = 0; sparkHush();
+  if (SP.on) sparkLoadTalk().then(() => { if (S.phase === 'play' && !S.boss) sparkEvent('start', 2); });
 }
 // her light by chapter: bright, then weaker from Fire Mountain on, and flickering near the end
 const sparkPower = () => { const c = S.story ? S.story.c : 0; return [1, 1, 0.85, 0.72, 0.58, 0.46][c] || 1; };
@@ -3609,7 +3658,7 @@ function sparkRender(dt) {
   if (!SP.g) return;
   const run = SP.on && S.world === 'run' && ['play', 'ending', 'paused'].includes(S.phase);
   SP.g.visible = SP.pool.visible = run;
-  if (!run) { if (SP.busy) { SP.busy = 0; $('sparkTalk').classList.remove('show'); } return; }
+  if (!run) { if (SP.busy && (S.phase === 'menu' || CINE.on)) sparkHush(); return; }
   const b = ball, race = SP.mode === 'race';
   // where she flies
   let tz, tx, ty;
@@ -3632,35 +3681,65 @@ function sparkRender(dt) {
   // a trail of sparks behind her
   if (Math.random() < dt * 34 * pw) { const t = SP.trail.find(q => q.life <= 0); if (t) { t.life = t.max = 0.5 + Math.random() * 0.5; t.s.position.copy(SP.g.position).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)); t.v = (Math.random() - 0.5) * 0.4; } }
   for (const t of SP.trail) if (t.life > 0) { t.life -= dt; const f = Math.max(0, t.life / t.max); t.s.material.opacity = f * 0.9; t.s.scale.setScalar(0.08 + 0.18 * f); t.s.position.y += (0.25 + t.v) * dt; t.s.position.x += t.v * dt; }
-  // talking
+  // passing each other in the race
+  if (race && S.phase === 'play') {
+    const ahead = SP.lead > 1.3 ? 1 : SP.lead < -1.3 ? -1 : 0;
+    if (ahead && ahead !== SP.ahead) { if (SP.ahead) sparkEvent(ahead > 0 ? 'passed' : 'pass', 1, 0.55); SP.ahead = ahead; }
+  }
+  // chatter: her own talk for the mode, the place you are in, and later on, how tired she is
   if (S.phase === 'play' && !SP.busy && time > SP.talkT) {
-    if (SP.first) { SP.first = false; sparkBit([race ? 'go' : 'way']); }
-    else { const pool = SP_TALK[race ? 'race' : 'follow'].concat(pw < 0.8 ? SP_TALK.dim.concat(SP_TALK.dim) : []); sparkBit(pool[Math.floor(Math.random() * pool.length)]); }
+    let pool;
+    if (S.boss) pool = S.boss.shadow ? (Math.random() < 0.5 ? 'sh_tip' : 'sh_taunt') : race ? 'race' : 'follow';
+    else { const r = Math.random(), wid = S.story && CHAPTERS[S.story.c].wid; pool = r < 0.22 && wid ? wid : r < 0.45 && pw < 0.9 ? 'dim' : race ? 'race' : 'follow'; }
+    if (!sparkSay(pool)) SP.talkT = time + 3;
   }
 }
 async function sparkLoadTalk() {
   try {
     if (!window.SPARK_TALK) await loadScript('spark_talk.js');
     const a = ac(); if (!a) return;
-    for (const id in SPARK_TALK) if (!SP.buf[id]) { const bin = atob(SPARK_TALK[id].a), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); SP.buf[id] = await a.decodeAudioData(u8.buffer); }
+    for (const id in SPARK_TALK.lines) if (!SP.buf[id] && SPARK_TALK.lines[id].a) try { const bin = atob(SPARK_TALK.lines[id].a), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); SP.buf[id] = await a.decodeAudioData(u8.buffer); } catch (e) {}
   } catch (e) {}
 }
-// one short exchange: each line plays with its words in a bubble, then a quiet while before the next
-function sparkBit(ids, now) {
-  if (!SP.on || SP.busy || !window.SPARK_TALK || (now && S.phase !== 'play')) return;
-  SP.busy = 1; let at = 0;
-  ids.forEach((id, n) => {
-    const L = SPARK_TALK[id], d = SP.buf[id] ? SP.buf[id].duration : 1.6;
-    setTimeout(() => {
-      if (!SP.busy) return;
-      SP.who = L.who; const e = $('sparkTalk'); e.querySelector('b').textContent = L.who === 'Spark' ? 'SPARK' : 'YOU'; e.querySelector('span').textContent = L.t;
-      e.classList.toggle('ball', L.who !== 'Spark'); e.classList.add('show');
-      const a = AC; if (a && SP.buf[id] && !muted) { const s = a.createBufferSource(), g = a.createGain(); g.gain.value = 1.1; s.buffer = SP.buf[id]; s.connect(g); g.connect(a.destination); s.start(); }
-    }, at * 1000);
-    at += d + 0.3;
-  });
-  setTimeout(() => { if (SP.busy) { SP.busy = 0; SP.who = ''; $('sparkTalk').classList.remove('show'); } SP.talkT = time + 13 + Math.random() * 10; }, at * 1000);
+// every pool is a shuffled bag kept between sessions: nothing comes back until the rest of its pool has been said
+const TALK = { bag: loadJSON('rb_talkBag', {}), last: {} };
+function talkPick(pool) {
+  const P = window.SPARK_TALK && SPARK_TALK.pools[pool]; if (!P || !P.length) return null;
+  let b = TALK.bag[pool];
+  if (!b || !b.length || b.some(i => i >= P.length)) {
+    b = P.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+    if (b.length > 1 && b[b.length - 1] === TALK.last[pool]) [b[0], b[b.length - 1]] = [b[b.length - 1], b[0]];
+  }
+  const i = b.pop(); TALK.bag[pool] = b; TALK.last[pool] = i; save('rb_talkBag', JSON.stringify(TALK.bag));
+  return P[i];
 }
+function sparkHush() {
+  for (const t of SP.timers || []) clearTimeout(t); SP.timers = [];
+  if (SP.src) { try { SP.src.stop(); } catch (e) {} SP.src = null; }
+  SP.busy = 0; SP.who = ''; $('sparkTalk').classList.remove('show');
+}
+// say something from a pool. prio 0: chatter, 1: something that just happened, 2: something big (it cuts in)
+function sparkSay(pool, prio = 0, chance = 1) {
+  if (!SP.on || !window.SPARK_TALK || Math.random() > chance || CINE.on) return false;
+  if (SP.busy && prio <= SP.prio) return false;
+  if (prio === 1 && time - (SP.lastEnd || -99) < 2.5) return false;
+  const ex = talkPick(pool); if (!ex) return false;
+  sparkHush(); SP.busy = 1; SP.prio = prio; let at = 0;
+  ex.forEach(id => {
+    const L = SPARK_TALK.lines[id], d = SP.buf[id] ? SP.buf[id].duration : 0.4 + L.t.length * 0.07;
+    SP.timers.push(setTimeout(() => {
+      SP.who = L.who; const el = $('sparkTalk');
+      el.querySelector('b').textContent = L.who === 'Spark' ? 'SPARK' : L.who === 'Shadow' ? 'THE SHADOW' : 'YOU'; el.querySelector('span').textContent = L.t;
+      el.classList.toggle('ball', L.who === 'Ball'); el.classList.toggle('shadow', L.who === 'Shadow'); el.classList.add('show');
+      const a = AC; if (a && SP.buf[id] && !muted) { const sc = a.createBufferSource(), g = a.createGain(); g.gain.value = 1.1; sc.buffer = SP.buf[id]; sc.connect(g); g.connect(a.destination); sc.start(); SP.src = sc; }
+    }, at * 1000));
+    at += d + 0.35;
+  });
+  SP.timers.push(setTimeout(() => { SP.busy = 0; SP.who = ''; SP.src = null; $('sparkTalk').classList.remove('show'); SP.lastEnd = time; SP.talkT = time + 8 + Math.random() * 9; }, at * 1000));
+  return true;
+}
+const sparkEvent = (kind, prio, chance) => SP.on && sparkSay(SPARK_TALK_MODE(kind), prio, chance);
+const SPARK_TALK_MODE = kind => ['close', 'crash', 'fall', 'start'].includes(kind) ? `${kind}_${SP.mode}` : kind;
 
 // ---------- the ghost race ----------
 // your best run of the same mode replays beside you as a see-through ball
