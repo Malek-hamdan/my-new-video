@@ -787,6 +787,27 @@ function start(mighty, fresh, wid) {
   if (S.timed) say('⏱️ Time Attack!\n60 s · each 💎 = +1 s', '#5ee7ff');
   hud();
 }
+// the main menu's song: soft, looping, fading in when the menu shows and out when a run or a scene starts
+const MM = { buf: null, src: null, gain: null, want: -1 };
+async function menuMusicLoad() {
+  try {
+    if (!window.MENU_SONG) await loadScript('song_menu.js');
+    const a = ac(); if (!a || MM.buf) return;
+    const bin = atob(MENU_SONG), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    window.MENU_SONG = null; MM.buf = await a.decodeAudioData(u8.buffer);
+  } catch (e) {}
+}
+function menuMusicTick() {
+  if (!MM.buf || !AC || window.__dtClock) return;
+  const want = !muted && S.phase === 'menu' && !CINE.on ? 0.26 : 0;
+  if (!MM.src) {
+    if (!want) return;
+    MM.gain = AC.createGain(); MM.gain.gain.value = 0; MM.gain.connect(AC.destination);
+    MM.src = AC.createBufferSource(); MM.src.buffer = MM.buf; MM.src.loop = true; MM.src.connect(MM.gain); MM.src.start();
+  }
+  if (want !== MM.want) { MM.gain.gain.cancelScheduledValues(AC.currentTime); MM.gain.gain.setTargetAtTime(want, AC.currentTime, want ? 1.1 : 0.3); MM.want = want; }
+}
 function goMenu() {
   musicStop(); runMusicStop(); if (AC && AC.state === 'suspended') AC.resume();
   S.mighty = false; S.wid = null; S.startZ = 0; S.story = S.custom = null; applyTheme('classic'); reset(); S.phase = 'menu';
@@ -4301,6 +4322,7 @@ function frame(now) {
       }
     }
   }
+  menuMusicTick();
   if (CINE.on) { cineStep(dt); return; }
   update(dt); render();
 }
@@ -4335,9 +4357,11 @@ async function boot() {
   hud();
   last = performance.now();
   requestAnimationFrame(frame);
+  menuMusicLoad();
 }
 addEventListener('resize', layout);
 document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('pointerdown', () => ac(), { passive: true });   // if the phone held the sound back until a first touch
 boot();
 })();
 </script>
