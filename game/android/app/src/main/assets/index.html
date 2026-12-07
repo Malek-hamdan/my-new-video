@@ -61,7 +61,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 #msg{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:min(40px,9vw);white-space:pre-line;line-height:1.25;font-weight:900;color:#fff;text-shadow:0 4px 14px #000;pointer-events:none;opacity:0;transform:scale(.6);transition:transform .25s cubic-bezier(.2,1.6,.4,1),opacity .3s}
 #msg.show{opacity:1;transform:scale(1)}
 #sparkTalk{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 134px);transform:translate(-50%,-8px);max-width:86vw;padding:7px 14px;border-radius:16px;background:rgba(12,8,30,.62);backdrop-filter:blur(6px);color:#fff;font-size:15px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;z-index:5}
-#sparkTalk.show{opacity:1;transform:translate(-50%,0)}#sparkTalk.shadow b{color:#b49cff}#sparkTalk{z-index:200}#sparkTalk b{display:block;font-size:11px;letter-spacing:.12em;color:#ffd27a}#sparkTalk.ball b{color:#7cc6fe}
+#sparkTalk.show{opacity:1;transform:translate(-50%,0)}#sparkTalk.shadow b{color:#b49cff}#sparkTalk i{display:block;font-style:normal;font-size:12px;font-weight:600;opacity:.55;margin-bottom:3px}#sparkTalk i:empty{display:none}#sparkTalk{z-index:200}#sparkTalk b{display:block;font-size:11px;letter-spacing:.12em;color:#ffd27a}#sparkTalk.ball b{color:#7cc6fe}
 #flash{position:fixed;inset:0;background:radial-gradient(circle,#fff 0%,#c8b6ff 40%,#3a0ca3 100%);opacity:0;pointer-events:none;transition:opacity .6s;z-index:3}
 #flash.on{opacity:1;transition:opacity .35s}
 #heat{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 60%,transparent 35%,rgba(255,110,30,.35) 65%,rgba(255,60,10,.75) 100%);z-index:2}
@@ -227,8 +227,8 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <div class="grp"><span id="best">🏆 0</span><button id="pause">⏸</button><button id="mute">🔊</button></div>
 </div>
 <div id="lvbar" class="hidden"><i></i></div>
-<div id="sparkTalk"><b></b><span></span></div>
-<div id="powers" class="hidden"><span id="xform"></span><span id="ghostGap"></span><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
+<div id="sparkTalk"><i></i><b></b><span></span></div>
+<div id="powers" class="hidden"><span id="xform"></span><span id="ghostGap"></span><span id="sparkPow" style="color:#ffd27a"></span><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
 <div id="msg"></div>
 <div id="flash"></div>
 <div id="bolt"></div>
@@ -256,6 +256,14 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
     <button id="openShop"><i>🛒</i>Shop<em class="dot hidden" id="shopDot"></em></button>
     <button id="openMaker"><i>✏️</i>Maker</button>
   </nav>
+  <div id="sparkAsk" class="mSheet hidden">
+    <div class="mSheetBox">
+      <h3>✨ Spark is waiting</h3>
+      <button class="mMode" id="askSame"><i></i><span><b></b><small>Keep going the way you chose</small></span></button>
+      <button class="mMode" id="askOther"><i></i><span><b></b><small>Try the other way this time</small></span></button>
+      <button class="mLink" id="askClose">Close</button>
+    </div>
+  </div>
   <div id="modes" class="mSheet hidden">
     <div class="mSheetBox">
       <h3>Game Modes</h3>
@@ -648,7 +656,7 @@ function makeRow0(i) {
   return row;
 }
 // gems are worth 5 with the ×5 power-up, 2 with the double one
-const gemValue = () => ball.five > 0 ? 5 : ball.double > 0 ? 2 : 1;
+const gemValue = () => (ball.five > 0 ? 5 : ball.double > 0 ? 2 : 1) * (SP.self ? 2 : 1);   // Spark's gems count double
 function pickPower(z) {
   const opts = [['magnet', 35], ['double', z > 200 ? 20 : 0], ['shield', z > 300 ? 30 : 0], ['slow', z > 500 ? 15 : 0], ['five', z > 800 ? 8 : 0],
     ['rocket', z > 400 ? 9 : 0], ['giant', z > 300 ? 9 : 0], ['cube', z > 250 ? 9 : 0]];   // the ball's transformations
@@ -901,7 +909,10 @@ function renderShop() {
   for (const b of document.querySelectorAll('#shop .tabs button')) b.classList.toggle('on', b.dataset.t === shopTab);
   const L = $('shopList');
   if (shopTab === 'balls') {
-    L.innerHTML = '<div class="sgrid">' + BALLS.map(([id, n, r, p]) => {
+    const won = storyStars()[STAGES.length - 1] > 0, eqS = S.skin === 'spark';
+    const sparkCard = `<div class="card ${eqS ? 'eq' : ''}" style="--c:#ffd27a;grid-column:span 3;box-shadow:0 0 22px #ffd27a55"><div class="petPrev" style="filter:drop-shadow(0 0 12px #ffd27a)">✨</div><div class="nm">Spark</div>` +
+      `<div class="rl">${won ? 'Play as her' : '🔒 Finish the story to unlock'}</div><div style="font-size:11.5px;line-height:1.45;margin:4px 0 6px;opacity:.92">🕊️ Flies over a hole (every 12 s) · 🧲 Pulls in near gems · 💎 Gems ×2<br>🌟 Smashes through a box (every 25 s) · 💨 10% faster: harder to steer</div>` + (eqS ? '<button class="buy eq">Equipped</button>' : won ? '<button class="buy gold" data-use="spark">Use</button>' : '<button class="buy own" disabled>Locked</button>') + '</div>';
+    L.innerHTML = '<div class="sgrid">' + sparkCard + BALLS.map(([id, n, r, p]) => {
       const own = S.balls.includes(id), eq = S.skin === id, [c, label] = RARITY[r];
       const btn = eq ? '<button class="buy eq">Equipped</button>' : own ? `<button class="buy own" data-use="${id}">Use</button>`
         : `<button class="buy ${r === 'royal' || r === 'legend' ? 'gold' : ''}" data-ball="${id}" ${S.bank < p ? 'disabled' : ''}>💎 ${p.toLocaleString()}</button>`;
@@ -1188,6 +1199,7 @@ function thud(v) {
 
 function overHole() {
   const b = ball;
+  if (SP.self && SP.flyCd <= 0) { b.air = true; b.vy = 7.5; SP.flyCd = 12; sfx.jump(); buzz(30); burst(b.x, 0.3, b.z, [0xffd27a, 0xffffff], 14, 3); say('Spark flies! 🕊️', '#ffd27a'); return; }   // she can fly over a hole, then her wings need 12 s
   if (b.shield > 0) {
     b.shield = 0; b.air = true; b.vy = 8.5;
     sfx.jump(); buzz(60); say('Shield saved you! 🛡️', '#80ffdb');
@@ -1227,6 +1239,7 @@ function step(dt) {
       b.slowF += ((b.slow > 0 ? 0.6 : 1) - b.slowF) * Math.min(1, dt * 4);
       b.speed = (curW() ? runSpeed(b.z) : speedAt(b.z) + HARD_SPEED * S.hard + TURBO_SPEED * S.turbo + rampUp(b.z)) * b.slowF;
       if (b.rocket > 0) b.speed *= 1.35;
+      if (SP.self) b.speed *= 1.1;   // Spark is lighter and faster: harder to steer
       if (S.wid !== 'golden') {   // gravity along the slope: faster down the dips, slower up the rises
         const sl = (elev(b.z + 1) - elev(b.z - 1)) / 2;
         S.slopeV += (-sl * 45 - S.slopeV) * Math.min(1, dt * 1.5); b.speed = Math.max(4, b.speed + S.slopeV);
@@ -1382,12 +1395,12 @@ function step(dt) {
         sfx.zap(); buzz([40, 30, 40, 30, 120]); say('Zapped! ⚡', '#ff3355'); end(false);
       }
       // gems and power-ups
-      const reach = b.magnet > 0 || pet ? [i, i + 1, i + 2, i + 3] : [i, i + 1];
+      const reach = b.magnet > 0 || pet || SP.self ? [i, i + 1, i + 2, i + 3] : [i, i + 1];
       for (const j of reach) {
         const r2 = rowAt(j);
         r2.gems = r2.gems.filter(k => {
           const gx = k - HALF + 0.5, gz = j * ROW + 1;
-          if (b.magnet > 0 || (pet && Math.abs(gx - b.x) < 1.8 && gz - b.z < 5)) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }   // the magnet, or the pet
+          if (b.magnet > 0 || (pet && Math.abs(gx - b.x) < 1.8 && gz - b.z < 5) || (SP.self && Math.abs(gx - b.x) < 1.3 && gz - b.z < 4)) { pulled.push({ x: gx, y: 0.6, z: gz, mesh: takeGemMesh(r2, k) }); return false; }   // the magnet, or the pet
           if (Math.abs(gx - b.x) < 0.65 && Math.abs(gz - b.z) < 0.7 && b.y < 1.2) {
             S.gems += gemValue(); S.gemsGot++; sfx.gem(); buzz(8); if (S.timed) S.timeLeft += 1;
             if (SP.on && ++SP.gemN % 18 === 0) sparkEvent('gems', 1, 0.6);
@@ -1946,13 +1959,16 @@ const SKINS = {
     for (let x = 32; x < w; x += 64) { const c = ['#e0115f', '#4cc9f0', '#7ae582', '#c77dff'][(x / 64 | 0) % 4]; g.fillStyle = g.shadowColor = c; g.shadowBlur = 14;
       for (const [dx, y, r] of [[0, h / 2, 10], [-32, h * 0.2, 6], [-32, h * 0.8, 6]]) { g.beginPath(); g.arc(x + dx, y, r, 0, 6.28); g.fill(); } } });
     return new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.85, roughness: 0.18, clearcoat: 1, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.18, envMap: studioEnv(), envMapIntensity: 1.4 }); } };
-const SKIN_LIGHT = { classic: 0x4cc9f0, ice: 0xbde0fe, chess: 0xffffff, gold: 0xffb800, neon: 0xff4fd8, lava: 0xff6a00, earth: 0x4cc9f0, disco: 0xe8e6ff, galaxy: 0xc77dff, diamond: 0xffffff, royal: 0xffd166 };
+SKINS.spark = () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });   // the real Spark is drawn in its place (sparkRender)
+const SKIN_LIGHT = { spark: 0xffc060, classic: 0x4cc9f0, ice: 0xbde0fe, chess: 0xffffff, gold: 0xffb800, neon: 0xff4fd8, lava: 0xff6a00, earth: 0x4cc9f0, disco: 0xe8e6ff, galaxy: 0xc77dff, diamond: 0xffffff, royal: 0xffd166 };
 const skinMats = {};
 function applySkin() {
   if (!ballMesh) return;
   const id = SKINS[S.skin] ? S.skin : 'classic';
   if (!GEO.disco) { GEO.disco = new THREE.IcosahedronGeometry(R, 3); GEO.diamond = new THREE.IcosahedronGeometry(R, 1); }
-  ballMesh.geometry = id === 'disco' ? GEO.disco : id === 'diamond' ? GEO.diamond : GEO.ball;
+  if (!GEO.spark) { GEO.spark = new THREE.OctahedronGeometry(R * 0.95, 0); GEO.spark.scale(1, 1.35, 1); }
+  ballMesh.geometry = id === 'disco' ? GEO.disco : id === 'diamond' ? GEO.diamond : id === 'spark' ? GEO.spark : GEO.ball;
+  ballMesh.castShadow = id !== 'spark';
   ballMesh.material = id === 'classic' ? MAT.classicBall : skinMats[id] || (skinMats[id] = SKINS[id]());
   ballLight.color.set(SKIN_LIGHT[id]);
 }
@@ -2206,7 +2222,16 @@ function openStory() {
 function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
 // Story: the intro plays at once, and once you choose (race her or follow her) the next stage starts right away
 function storyGo() { const st = storyStars(), next = st.findIndex((v, i) => !v && stageOpen(i, st)); $('story').classList.add('hidden'); playStage(next < 0 ? 0 : next); }
-$('openStory').onclick = () => { ac(); if (load('rb_spark')) storyGo(); else cinePlay('start', storyGo); };   // the intro only the first time; after that, straight to your next stage
+$('openStory').onclick = () => {
+  ac();
+  if (!(load('rb_spark') || load('rb_introSeen') || storyStars().some(v => v > 0))) return cinePlay('start', () => { save('rb_introSeen', 1); storyGo(); });
+  // you have played before: go on the way you chose, or try the other one
+  const m = load('rb_spark') === 'race' ? 'race' : 'follow', o = m === 'race' ? 'follow' : 'race', L = { race: ['🏁', 'Race her'], follow: ['✨', 'Follow her light'] };
+  for (const [id, k] of [['askSame', m], ['askOther', o]]) { const b = $(id); b.dataset.m = k; b.querySelector('i').textContent = L[k][0]; b.querySelector('b').textContent = L[k][1]; }
+  $('sparkAsk').classList.remove('hidden');
+};
+for (const id of ['askSame', 'askOther']) $(id).onclick = () => { const m = $(id).dataset.m; save('rb_spark', m); S.sparkMode = m; $('sparkAsk').classList.add('hidden'); storyGo(); };
+$('askClose').onclick = () => $('sparkAsk').classList.add('hidden');   // the intro only the first time; after that, straight to your next stage
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
 function storyBegin() {
@@ -2249,7 +2274,10 @@ function stageComplete() {
   if (!S.custom && !S.story.boss) sparkEvent('stage', 2);
   if (!S.custom && S.story.boss && S.story.c === CHAPTERS.length - 1) {
     $('stDone').classList.add('hidden');
-    cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => { $('stDone').classList.remove('hidden'); });
+    cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => {
+      $('stDone').classList.remove('hidden');
+      if (!load('rb_sparkUnlocked')) { save('rb_sparkUnlocked', 1); giftPopup('✨', 'Spark is yours!', 'You finished the story.<br>Now you can play as <b>Spark</b>: find her at the top of the <b>Shop</b> and tap <b>Use</b>.'); }
+    });
   } else if (!S.custom && S.story.boss && S.story.c === 2) {   // the middle of the story: the Shadow at Fire Mountain
     $('stDone').classList.add('hidden');
     cinePlay('shadow', () => { $('stDone').classList.remove('hidden'); });
@@ -3645,8 +3673,9 @@ function sparkBuild() {
   scene.add(g); SP.g = g; SP.soft = soft;
 }
 function sparkBegin() {
-  SP.on = !!(S.story && !S.custom); SP.mode = load('rb_spark') === 'race' ? 'race' : 'follow';
-  if (SP.on && !SP.g) sparkBuild();
+  SP.self = S.skin === 'spark'; SP.on = !!(S.story && !S.custom) && !SP.self;
+  SP.burst = false; SP.burstCd = 0; SP.flyCd = 0; SP.burstTxt = ''; SP.burstCdShown = false; $('sparkPow').textContent = ''; SP.mode = load('rb_spark') === 'race' ? 'race' : 'follow';
+  if ((SP.on || SP.self) && !SP.g) sparkBuild();
   if (SP.g) { SP.g.visible = SP.pool.visible = false; for (const t of SP.trail) { t.life = 0; t.s.material.opacity = 0; } }
   SP.x = ball ? ball.x : 0; SP.lead = SP.mode === 'race' ? 0 : 7; SP.bits = 0; SP.busy = 0; $('sparkTalk').classList.remove('show');
   SP.talkT = time + 9; SP.ahead = 0; SP.gemN = 0; sparkHush();
@@ -3656,10 +3685,11 @@ function sparkBegin() {
 const sparkPower = () => { const c = S.story ? S.story.c : 0; return [1, 1, 0.85, 0.72, 0.58, 0.46][c] || 1; };
 function sparkRender(dt) {
   if (!SP.g) return;
-  const run = SP.on && S.world === 'run' && ['play', 'ending', 'paused'].includes(S.phase);
+  const run = (SP.on || SP.self) && (S.world === 'run' || SP.self) && ['play', 'ending', 'paused'].includes(S.phase) && !(SP.self && (ball.dead || !ballGroup.visible));
   SP.g.visible = SP.pool.visible = run;
   if (!run) { if (SP.busy && (S.phase === 'menu' || CINE.on)) sparkHush(); return; }
   const b = ball, race = SP.mode === 'race';
+  if (SP.self) { sparkSelf(dt); return; }
   // where she flies
   let tz, tx, ty;
   if (race) {
@@ -3694,6 +3724,26 @@ function sparkRender(dt) {
     if (!sparkSay(pool)) SP.talkT = time + 3;
   }
 }
+// you are Spark: her full light where the ball is, bright and steady
+function sparkSelf(dt) {
+  const g = SP.g, p = ballGroup.position, k = ballGroup.scale.x, b = ball;
+  if (S.phase === 'play') {
+    if (SP.burst && b.shield <= 0) { SP.burst = false; SP.burstCd = 25; say('Starburst! 🌟', '#ffd27a'); burst(b.x, 0.6, b.z, [0xffd27a, 0xffffff, 0xffb84a], 36, 5); S.shake = Math.max(S.shake, 0.2); }
+    if (!SP.burst && (SP.burstCd -= dt) <= 0) { SP.burst = true; if (SP.burstCdShown) say('Starburst ready! 🌟', '#ffd27a'); }
+    if (SP.burst) b.shield = Math.max(b.shield, 0.06);
+    if (SP.flyCd > 0) SP.flyCd -= dt;
+    const t = (SP.burst ? '🌟 Ready' : `🌟 ${Math.ceil(SP.burstCd)}s`) + '  ' + (SP.flyCd > 0 ? `🕊️ ${Math.ceil(SP.flyCd)}s` : '🕊️ Ready'); if (t !== SP.burstTxt) { SP.burstTxt = t; $('sparkPow').textContent = t; } SP.burstCdShown = true;
+  }
+  g.position.set(p.x, p.y + 0.12 + Math.sin(time * 3) * 0.05, p.z); g.scale.setScalar(0.85 * k);
+  const fl = 1 + Math.sin(time * 9) * 0.04 + Math.sin(time * 23) * 0.02;
+  SP.glow.scale.setScalar(2.6 * fl); SP.glow.material.opacity = 0.55 * fl; SP.halo.scale.setScalar(1.1); SP.core.material.opacity = 1;
+  SP.r1.scale.setScalar(2.2 * fl); SP.r2.scale.setScalar(1.5 * fl); SP.r1.material.opacity = 0.75; SP.r2.material.opacity = 0.6;
+  SP.r1.material.rotation = time * 0.35; SP.r2.material.rotation = -time * 0.5 + 0.4;
+  SP.gem.rotation.y = time * 2.6; SP.gem.rotation.z = Math.sin(time * 1.3) * 0.25; SP.gem.material.color.setRGB(1, 0.96, 0.8);
+  SP.pool.position.set(p.x, p.y - R * k + 0.03, p.z); SP.pool.scale.setScalar(2.2 * k); SP.pool.material.opacity = 0.45;
+  if (Math.random() < dt * 40) { const t = SP.trail.find(q => q.life <= 0); if (t) { t.life = t.max = 0.4 + Math.random() * 0.5; t.s.position.copy(g.position).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)); t.v = (Math.random() - 0.5) * 0.4; } }
+  for (const t of SP.trail) if (t.life > 0) { t.life -= dt; const f = Math.max(0, t.life / t.max); t.s.material.opacity = f * 0.9; t.s.scale.setScalar(0.08 + 0.18 * f); t.s.position.y += (0.25 + t.v) * dt; t.s.position.x += t.v * dt; }
+}
 async function sparkLoadTalk() {
   try {
     if (!window.SPARK_TALK) await loadScript('spark_talk.js');
@@ -3725,15 +3775,19 @@ function sparkSay(pool, prio = 0, chance = 1) {
   if (prio === 1 && time - (SP.lastEnd || -99) < 2.5) return false;
   const ex = talkPick(pool); if (!ex) return false;
   sparkHush(); SP.busy = 1; SP.prio = prio; let at = 0;
-  ex.forEach(id => {
-    const L = SPARK_TALK.lines[id], d = SP.buf[id] ? SP.buf[id].duration : 0.4 + L.t.length * 0.07;
+  let prev = null;
+  ex.forEach((id, n) => {
+    const L = SPARK_TALK.lines[id], d = SP.buf[id] ? SP.buf[id].duration : 0.4 + L.t.length * 0.07, before = prev;
     SP.timers.push(setTimeout(() => {
       SP.who = L.who; const el = $('sparkTalk');
+      el.querySelector('i').textContent = before ? (before.who === 'Spark' ? 'Spark: ' : before.who === 'Shadow' ? 'Shadow: ' : 'You: ') + before.t : '';
       el.querySelector('b').textContent = L.who === 'Spark' ? 'SPARK' : L.who === 'Shadow' ? 'THE SHADOW' : 'YOU'; el.querySelector('span').textContent = L.t;
       el.classList.toggle('ball', L.who === 'Ball'); el.classList.toggle('shadow', L.who === 'Shadow'); el.classList.add('show');
       const a = AC; if (a && SP.buf[id] && !muted) { const sc = a.createBufferSource(), g = a.createGain(); g.gain.value = 1.1; sc.buffer = SP.buf[id]; sc.connect(g); g.connect(a.destination); sc.start(); SP.src = sc; }
     }, at * 1000));
-    at += d + 0.35;
+    // the next one answers at once, and now and then cuts in over the end of this line
+    const r = Math.random(), gap = r < 0.35 ? -Math.min(0.9, d * 0.35) : r < 0.75 ? 0.05 : 0.25;
+    prev = L; at += n === ex.length - 1 ? d + 0.35 : Math.max(0.4, d + gap);
   });
   SP.timers.push(setTimeout(() => { SP.busy = 0; SP.who = ''; SP.src = null; $('sparkTalk').classList.remove('show'); SP.lastEnd = time; SP.talkT = time + 8 + Math.random() * 9; }, at * 1000));
   return true;
@@ -4226,7 +4280,7 @@ function render() {
   ballLight.position.copy(ballGroup.position).y += 0.7;
   ballLight.intensity = b.dead ? 0 : (1.4 + 1.6 * S.pulse) * clamp(1 + b.y / 4, 0, 1);
   const blink = (t, edge) => t > 0 && (t > edge || Math.sin(time * 20) > 0);
-  shieldMesh.visible = shieldWire.visible = !b.dead && blink(b.shield, 3);
+  shieldMesh.visible = shieldWire.visible = !b.dead && blink(b.shield, 3) && !(SP.self && b.shield <= 0.07);
   shieldMesh.position.copy(ballGroup.position); shieldWire.position.copy(ballGroup.position);
   shieldWire.rotation.y = time; shieldWire.rotation.x = time * 0.7;
   magnetRings.visible = !b.dead && blink(b.magnet, 2);
