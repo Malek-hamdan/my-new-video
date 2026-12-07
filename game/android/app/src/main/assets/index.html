@@ -2206,7 +2206,7 @@ function openStory() {
 function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
 // Story: the intro plays at once, and once you choose (race her or follow her) the next stage starts right away
 function storyGo() { const st = storyStars(), next = st.findIndex((v, i) => !v && stageOpen(i, st)); $('story').classList.add('hidden'); playStage(next < 0 ? 0 : next); }
-$('openStory').onclick = () => { ac(); cinePlay('start', storyGo); };
+$('openStory').onclick = () => { ac(); if (load('rb_spark')) storyGo(); else cinePlay('start', storyGo); };   // the intro only the first time; after that, straight to your next stage
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
 function storyBegin() {
