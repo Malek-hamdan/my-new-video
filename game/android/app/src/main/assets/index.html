@@ -2963,13 +2963,13 @@ const CINE_START = {
     // "follow my light": the road's lamps light up one by one
     for (const L of CINE.lamps) { const at = 47.5 + ((-L.z - 3) / 55) * 3; const on = t > at ? sstep(0, 0.5, t - at) : 0; L.bm.emissiveIntensity = 1.6 * on; L.glow.material.opacity = 0.85 * on; }
     CINE.hemi.intensity = t < 8 ? 0.35 : 0.5; CINE.moon.intensity = 0.4; CINE.stars.material.opacity = 1; CINE.star.material.opacity = 0;
-    const L = [[13.5, 16.3, 'Spark', "Shh… don't be scared. It's only me."], [16.6, 18.7, 'Ball', '…Who are you?'],
-      [19, 22, 'Spark', 'I fell from up there. A long, long time ago.'], [22.4, 25.4, 'Spark', 'I have been watching you sleep. You looked so lonely.'],
-      [25.8, 28.4, 'Ball', "I'm not lonely. I'm just… alone."], [28.7, 31, 'Spark', "That's the same thing, silly."],
-      [31.4, 33.6, 'Spark', 'Every night I try to fly back home…'], [33.8, 36, 'Spark', '…and every night I fall a little lower.'],
-      [36.3, 38.1, 'Ball', 'Does it hurt?'], [38.3, 40.7, 'Spark', 'Only when I stop moving.'],
-      [41, 44, 'Spark', "There's a road to the sky. I can't make it alone… but maybe with you."], [44.3, 46.5, 'Ball', "…Okay. I'll come."],
-      [46.8, 49.8, 'Spark', "Then let's make it fun! Race me… or follow my light?"]];
+    const L = [[13.5, 16.59, 'Spark', "Shh… don't be scared. It's only me."], [16.6, 17.65, 'Ball', '…Who are you?'],
+      [19, 22.33, 'Spark', 'I fell from up there. A long, long time ago.'], [22.4, 25.65, 'Spark', 'I have been watching you sleep. You looked so lonely.'],
+      [25.8, 28.04, 'Ball', "I'm not lonely. I'm just… alone."], [28.7, 30.41, 'Spark', "That's the same thing, silly."],
+      [31.4, 33.81, 'Spark', 'Every night I try to fly back home…'], [33.8, 36.46, 'Spark', '…and every night I fall a little lower.'],
+      [36.36, 37.27, 'Ball', 'Does it hurt?'], [38.3, 40.08, 'Spark', 'Only when I stop moving.'],
+      [41, 45.53, 'Spark', "There's a road to the sky. I can't make it alone… but maybe with you."], [45.43, 46.84, 'Ball', "…Okay. I'll come."],
+      [46.8, 50.1, 'Spark', "Then let's make it fun! Race me… or follow my light?"]];
     const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
     $('cineChoice').classList.toggle('show', t > 50);
     $('cineFade').style.opacity = 1 - sstep(0, 2.5, t);
@@ -3128,13 +3128,13 @@ const CINE_RACE = {
     else { const k = sstep(80.5, 86, t); c = { p: off([0.4, 1.35, mix(4.6, 4.0, k)], P), l: off([0, 0.05, 0], P) }; }
     CINE.camAt = c;
     // words
-    const L = [[9.5, 12.5, 'Spark', 'Faster! Last one to the stars is a pebble!'], [13, 15.5, 'Ball', "I'm not… losing… to a star!"],
-      [17, 19.6, 'Ball', 'Spark? Your light… it is flickering.'], [19.8, 22.4, 'Spark', "Don't look at me. Look at the line. Promise me."],
-      [23.4, 26.8, 'Spark', 'Here. Take it. You need it more than I do.'], [27, 29.5, 'Ball', 'Spark, no — what are you doing?!'],
-      [38.4, 40.8, 'Ball', 'We did it! Spark, we did—'], [48.5, 51.8, 'Spark', 'You won… I knew you would.'], [52.2, 55.4, 'Ball', "I don't want to win. I want you."],
-      [56.4, 59.4, 'Ball', 'Take it back. Please… take your light back!'], [59.8, 63.2, 'Spark', 'It was always yours. I was only keeping it warm.'],
-      [64, 67.6, 'Spark', 'Every race… I let you think you were faster.'], [68, 71.6, 'Spark', 'The truth is… I just loved running beside you.'],
-      [72.2, 74.6, 'Spark', "Don't stop rolling… not because of me."], [76.5, 79.5, 'Ball', '…Spark.']];
+    const L = [[9.5, 12.61, 'Spark', 'Faster! Last one to the stars is a pebble!'], [13, 15.65, 'Ball', "I'm not… losing… to a star!"],
+      [17, 19.4, 'Ball', 'Spark? Your light… it is flickering.'], [19.8, 23.27, 'Spark', "Don't look at me. Look at the line. Promise me."],
+      [23.4, 26.18, 'Spark', 'Here. Take it. You need it more than I do.'], [27, 29.79, 'Ball', 'Spark, no — what are you doing?!'],
+      [38.4, 40.21, 'Ball', 'We did it! Spark, we did—'], [48.5, 50.85, 'Spark', 'You won… I knew you would.'], [52.2, 55.12, 'Ball', "I don't want to win. I want you."],
+      [56.4, 59.73, 'Ball', 'Take it back. Please… take your light back!'], [59.8, 63.85, 'Spark', 'It was always yours. I was only keeping it warm.'],
+      [64, 67.32, 'Spark', 'Every race… I let you think you were faster.'], [68, 71.4, 'Spark', 'The truth is… I just loved running beside you.'],
+      [72.2, 74.73, 'Spark', "Don't stop rolling… not because of me."], [76.5, 77.66, 'Ball', '…Spark.']];
 
     const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
     $('cineEnd').classList.toggle('show', t > 80.8);
@@ -3233,13 +3233,13 @@ const CINE_FOLLOW = {
     else if (t < 78) { const k = sstep(74, 78, t); c = { p: off(mix3([-0.5, 1.45, -4.0], [-3, 4.2, -10], k), P), l: off([0, 0, 1], P) }; }
     else c = { p: off([0.6, 1.3, 5.2], P), l: [0, 14, hp.z - 70] };
     CINE.camAt = c;
-    const L = [[9, 11.8, 'Spark', 'Catch me if you can!'], [12.2, 14.8, 'Ball', 'Slow down, Spark! Wait for me!'],
-      [15.6, 18.6, 'Spark', 'If I stop, the road goes dark.'], [18.9, 21.8, 'Spark', "So don't look back. Just follow my light."],
-      [23, 25.8, 'Ball', "Spark, you're getting farther!"], [26, 29, 'Spark', "I'm right here… always just ahead."],
-      [36.5, 40.6, 'Ball', 'Spark…? SPARK!'], [48.5, 51.5, 'Spark', 'You found me… you always do.'],
-      [52, 55.4, 'Ball', 'I chased you the whole way. I never caught you.'], [56.4, 59.4, 'Spark', 'You were never meant to catch me.'],
-      [59.8, 63, 'Spark', 'You were meant to see where you were going.'], [64, 67.6, 'Spark', 'Every road you rolled… I was lighting it for you.'],
-      [68, 71.4, 'Ball', 'Then who lights it now?'], [72, 74.6, 'Spark', 'You do. And look up… sometimes.'], [76.5, 79.5, 'Ball', '…Spark.']];
+    const L = [[9, 10.4, 'Spark', 'Catch me if you can!'], [12.2, 14.18, 'Ball', 'Slow down, Spark! Wait for me!'],
+      [15.6, 17.7, 'Spark', 'If I stop, the road goes dark.'], [18.9, 22.49, 'Spark', "So don't look back. Just follow my light."],
+      [23, 24.66, 'Ball', "Spark, you're getting farther!"], [26, 28.85, 'Spark', "I'm right here… always just ahead."],
+      [36.5, 37.96, 'Ball', 'Spark…? SPARK!'], [48.5, 50.33, 'Spark', 'You found me… you always do.'],
+      [52, 55.94, 'Ball', 'I chased you the whole way. I never caught you.'], [56.4, 58.45, 'Spark', 'You were never meant to catch me.'],
+      [59.8, 61.96, 'Spark', 'You were meant to see where you were going.'], [64, 67.56, 'Spark', 'Every road you rolled… I was lighting it for you.'],
+      [68, 70.44, 'Ball', 'Then who lights it now?'], [72, 75.52, 'Spark', 'You do. And look up… sometimes.'], [76.5, 77.87, 'Ball', '…Spark.']];
 
     const w = L.find(x => t > x[0] && t < x[1]); cineSay(w ? w[2] : '', w ? w[3] : '');
     $('cineEnd').classList.toggle('show', t > 80.8);
@@ -3256,6 +3256,17 @@ async function cineLoadSong(id) {
     CINE.songs[id] = await ac().decodeAudioData(u8.buffer);
   } catch (e) {}
 }
+// the spoken lines: one voice track per scene, lined up with the music (cine_v_<scene>.js)
+async function cineLoadVoice(id) {
+  CINE.voices = CINE.voices || {};
+  if (CINE.voices[id] || window.__dtClock) return;
+  try {
+    if (!(window.CINE_VOICE && CINE_VOICE[id])) await loadScript(`cine_v_${id}.js`);
+    const v = CINE_VOICE[id], bin = atob(v.a), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    CINE.voices[id] = { buf: await ac().decodeAudioData(u8.buffer), w: v.w };
+  } catch (e) {}
+}
 async function cinePlay(name, done) {
   cineInit();
   const sc = SCENES[name];
@@ -3268,12 +3279,24 @@ async function cinePlay(name, done) {
   $('msg').classList.remove('show');
   if (sc.song) await cineLoadSong(sc.song);
   const a = ac(), buf = CINE.songs[sc.song];
-  if (a && buf) { const g = a.createGain(); g.gain.value = muted ? 0 : 0.9; g.connect(a.destination); const s = a.createBufferSource(); s.buffer = buf; s.connect(g); CINE.t0 = a.currentTime + 0.05; s.start(CINE.t0); CINE.src = s; }
+  await cineLoadVoice(name);
+  const vo = CINE.voices && CINE.voices[name];
+  CINE.vsrc = null;
+  if (a && buf) {
+    const g = a.createGain(), vol = muted ? 0 : 0.9; g.gain.value = vol; g.connect(a.destination);
+    const s = a.createBufferSource(); s.buffer = buf; s.connect(g); CINE.t0 = a.currentTime + 0.05; s.start(CINE.t0); CINE.src = s;
+    if (vo) {   // the voices, with the music dipping softly under each line
+      const vg = a.createGain(); vg.gain.value = muted ? 0 : 1; vg.connect(a.destination);
+      const v = a.createBufferSource(); v.buffer = vo.buf; v.connect(vg); v.start(CINE.t0); CINE.vsrc = v;
+      for (const [w0, w1] of vo.w) { g.gain.setTargetAtTime(vol * 0.42, CINE.t0 + w0 - 0.25, 0.1); g.gain.setTargetAtTime(vol, CINE.t0 + w1 + 0.15, 0.35); }
+    }
+  }
   else CINE.src = null;
 }
 function cineStop() {
   if (!CINE.on) return;
   CINE.on = false; if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; }
+  if (CINE.vsrc) { try { CINE.vsrc.stop(); } catch (e) {} CINE.vsrc = null; }
   for (const b of CINE.bits) CINE.scene.remove(b.s); CINE.bits = [];
   $('cine').classList.add('hidden'); cineSay('', '');
   const d = CINE.done; CINE.done = null; if (d) d();
@@ -3303,7 +3326,7 @@ function cineStep(dt) {
   cineRender(cam);
   if (CINE.t >= sc.len && !sc.choice) cineStop();
 }
-$('cineSkip').onclick = () => { if (CINE.sc && CINE.sc.choice) { if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; } CINE.t = CINE.sc.len; } else cineStop(); };
+$('cineSkip').onclick = () => { if (CINE.sc && CINE.sc.choice) { for (const k of ['src', 'vsrc']) if (CINE[k]) { try { CINE[k].stop(); } catch (e) {} CINE[k] = null; } CINE.t = CINE.sc.len; } else cineStop(); };
 for (const [id, mode] of [['chRace', 'race'], ['chFollow', 'follow']]) $(id).onclick = () => { save('rb_spark', mode); S.sparkMode = mode; cineStop(); };
 
 // ---------- the ghost race ----------
