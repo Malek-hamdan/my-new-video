@@ -1826,6 +1826,8 @@
 .nt-sched-top b { font-size: 16px; color: var(--text); }
 .nt-sched-del { margin-left: auto; padding: 4px 10px; font-size: 12px; }
 .nt-sched-tx { margin-top: 4px; font-size: 15px; }
+.nt-ann-ampm { font-size: 15px; }
+.nt-ann-clock { margin: 2px 0 6px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -9155,6 +9157,22 @@
     when.appendChild(el("span", "nt-ann-lab", "Every")); var dayC = [];
     DAYS.forEach(function (d) { var l = el("label"), c = el("input"); c.type = "checkbox"; c.value = d[0]; c.checked = d[0] !== "0"; l.appendChild(c); l.appendChild(document.createTextNode(d[1])); when.appendChild(l); dayC.push(c); c.addEventListener("change", ready); });
     when.appendChild(el("span", "nt-ann-lab", "at")); when.appendChild(tm);
+    var ampm = el("b", "nt-ann-ampm"); when.appendChild(ampm);
+    var clock = el("p", "muted-p nt-ann-clock"), srvOff = 0;
+    // 12-hour time; the server keeps Ghana time (the same as UTC)
+    function h12(t) { var h = +t.slice(0, 2), m = t.slice(3, 5); return (h % 12 || 12) + ":" + m + " " + (h < 12 ? "AM" : "PM"); }
+    function ghanaNow() { var d = new Date(Date.now() + srvOff); return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2); }
+    function nextRun(x) {
+      var now = new Date(Date.now() + srvOff), days = String(x.days).split(","), t = +x.time.slice(0, 2) * 60 + +x.time.slice(3, 5);
+      for (var i = 0; i < 8; i++) {
+        var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + i));
+        if (days.indexOf(String(d.getUTCDay())) < 0) continue;
+        if (i === 0 && now.getUTCHours() * 60 + now.getUTCMinutes() > t) continue;
+        return i === 0 ? "today" : i === 1 ? "tomorrow" : DAYS.filter(function (z) { return z[0] === String(d.getUTCDay()); })[0][1] + " " + d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+      }
+      return "";
+    }
+    function showClock() { ampm.textContent = tm.value ? h12(tm.value) : ""; clock.textContent = "Times are Ghana time. Now in Ghana: " + h12(ghanaNow()) + "."; }
     var who = el("div", "nt-ann-who"), allL = el("label", "nt-ann-all"), allC = el("input"); allC.type = "checkbox"; allC.checked = true;
     who.appendChild(el("span", "nt-ann-lab", "To")); allL.appendChild(allC); allL.appendChild(document.createTextNode(" Everyone")); who.appendChild(allL);
     var picks = [];
@@ -9170,16 +9188,19 @@
       var n = ta.value.trim().length; cnt.textContent = n + " / 200";
       saveB.disabled = !n || !tm.value || !dayC.some(function (c) { return c.checked; }) || (!allC.checked && !picks.some(function (c) { return c.checked; }));
     }
-    ta.addEventListener("input", ready); tm.addEventListener("input", ready);
+    ta.addEventListener("input", ready); tm.addEventListener("input", function () { showClock(); ready(); });
     function nameOf(u) { var p = (S.people || []).filter(function (x) { return x.username === u; })[0]; return p ? p.name : u; }
     function dayText(days) { var a = String(days).split(","); return a.length === 7 ? "Every day" : DAYS.filter(function (d) { return a.indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(" "); }
     function showList() {
       api("GET", "sched").then(function (j) {
+        if (j.now) srvOff = j.now - Date.now();
+        showClock();
         list.textContent = "";
         if (!j.items.length) { list.appendChild(el("p", "muted-p", "None yet. Write one below.")); return; }
         j.items.forEach(function (x) {
           var it = el("div", "nt-sched-it"), top = el("div", "nt-sched-top");
-          top.appendChild(el("b", null, x.time)); top.appendChild(el("span", null, dayText(x.days) + " \u00B7 " + (x.to === "all" ? "Everyone" : x.to.map(nameOf).join(", "))));
+          var nx = nextRun(x);
+          top.appendChild(el("b", null, h12(x.time))); top.appendChild(el("span", null, dayText(x.days) + " \u00B7 " + (x.to === "all" ? "Everyone" : x.to.map(nameOf).join(", ")) + (nx ? " \u00B7 next: " + nx : "")));
           var del = el("button", "btn nt-sched-del", "Delete"); del.type = "button";
           del.addEventListener("click", function () { del.disabled = true; api("POST", "sched-del", { id: x.id }).then(function () { say("Automatic notification removed"); showList(); }, function () { del.disabled = false; }); });
           top.appendChild(del); it.appendChild(top); var tx = el("div", "nt-sched-tx", x.text); tx.dir = "auto"; it.appendChild(tx); list.appendChild(it);
@@ -9191,12 +9212,12 @@
       var days = dayC.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }).sort().join(",");
       saveB.disabled = true; out.textContent = "";
       api("POST", "sched", { text: ta.value, time: tm.value, days: days, to: to }).then(function () {
-        ta.value = ""; out.textContent = "Saved. It goes out by itself at " + tm.value + "."; say("Automatic notification saved"); showList(); ready();
+        ta.value = ""; out.textContent = "Saved. It goes out by itself at " + h12(tm.value) + " Ghana time."; say("Automatic notification saved"); showList(); ready();
       }, function (e) { out.textContent = e && e.status === 429 ? "30 at most. Delete one first." : "Not saved. Try again."; ready(); });
     });
-    ann.appendChild(ta); ann.appendChild(when); ann.appendChild(who); row2.appendChild(saveB); row2.appendChild(cnt); ann.appendChild(row2); ann.appendChild(out);
+    ann.appendChild(ta); ann.appendChild(when); ann.appendChild(clock); ann.appendChild(who); row2.appendChild(saveB); row2.appendChild(cnt); ann.appendChild(row2); ann.appendChild(out);
     body.appendChild(ann);
-    showList(); ready();
+    showClock(); showList(); ready();
 
     // admin: start early, and each person's choices
     body.appendChild(el("h4", null, "People"));

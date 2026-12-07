@@ -1379,7 +1379,7 @@ async function handleNotify(req, res, me, url, p) {
   // automatic notifications: a line the administrator writes, sent every chosen day at a set time
   if (sub === "sched" && getMethod) {
     if (!admin) return bad(403);
-    return send(res, 200, { items: Array.from(load("notifysched")).map(([id, x]) => Object.assign({ id }, x)).sort((a, c) => a.time < c.time ? -1 : 1) });
+    return send(res, 200, { now: Date.now(), items: Array.from(load("notifysched")).map(([id, x]) => Object.assign({ id }, x)).sort((a, c) => a.time < c.time ? -1 : 1) });
   }
   if (sub === "sched" && post) {
     if (!admin) return bad(403);

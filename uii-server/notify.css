@@ -47,3 +47,5 @@
 .nt-sched-top b { font-size: 16px; color: var(--text); }
 .nt-sched-del { margin-left: auto; padding: 4px 10px; font-size: 12px; }
 .nt-sched-tx { margin-top: 4px; font-size: 15px; }
+.nt-ann-ampm { font-size: 15px; }
+.nt-ann-clock { margin: 2px 0 6px; font-size: 13px; }
