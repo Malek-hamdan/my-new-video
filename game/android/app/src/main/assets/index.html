@@ -8,7 +8,7 @@
 html,body{margin:0;height:100%;background:#07051a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
 canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh}
 #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;color:#fff;font-weight:800;font-size:20px;text-shadow:0 2px 6px #000c;pointer-events:none}
-#hud .grp{display:flex;gap:14px;align-items:center;white-space:nowrap}
+#hud{gap:8px;font-size:min(20px,4.6vw)}#hud .grp{display:flex;gap:min(14px,2.6vw);align-items:center;white-space:nowrap;min-width:0}#hud .grp:first-child{flex:1 1 auto;overflow:hidden}#hud .grp:last-child{flex:0 0 auto}#hud .grp span{overflow:hidden;text-overflow:ellipsis}
 #powers{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 54px);display:flex;justify-content:center;gap:14px;color:#fff;font-weight:800;font-size:18px;text-shadow:0 2px 6px #000c;pointer-events:none}
 #mute,#pause{pointer-events:auto;background:#fff2;border:0;color:#fff;font-size:20px;border-radius:12px;padding:4px 10px}
 .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(11,8,32,.82);color:#fff;text-align:center;gap:16px;padding:24px}
@@ -60,6 +60,8 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 .big{font-size:64px;font-weight:900;line-height:1}
 #msg{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:min(40px,9vw);white-space:pre-line;line-height:1.25;font-weight:900;color:#fff;text-shadow:0 4px 14px #000;pointer-events:none;opacity:0;transform:scale(.6);transition:transform .25s cubic-bezier(.2,1.6,.4,1),opacity .3s}
 #msg.show{opacity:1;transform:scale(1)}
+#sparkTalk{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 92px);transform:translate(-50%,-8px);max-width:86vw;padding:7px 14px;border-radius:16px;background:rgba(12,8,30,.62);backdrop-filter:blur(6px);color:#fff;font-size:15px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;z-index:5}
+#sparkTalk.show{opacity:1;transform:translate(-50%,0)}#sparkTalk b{display:block;font-size:11px;letter-spacing:.12em;color:#ffd27a}#sparkTalk.ball b{color:#7cc6fe}
 #flash{position:fixed;inset:0;background:radial-gradient(circle,#fff 0%,#c8b6ff 40%,#3a0ca3 100%);opacity:0;pointer-events:none;transition:opacity .6s;z-index:3}
 #flash.on{opacity:1;transition:opacity .35s}
 #heat{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 60%,transparent 35%,rgba(255,110,30,.35) 65%,rgba(255,60,10,.75) 100%);z-index:2}
@@ -225,6 +227,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <div class="grp"><span id="best">🏆 0</span><button id="pause">⏸</button><button id="mute">🔊</button></div>
 </div>
 <div id="lvbar" class="hidden"><i></i></div>
+<div id="sparkTalk"><b></b><span></span></div>
 <div id="powers" class="hidden"><span id="xform"></span><span id="ghostGap"></span><span id="shield"></span><span id="magnet"></span><span id="slow"></span><span id="double"></span><span id="five"></span></div>
 <div id="msg"></div>
 <div id="flash"></div>
@@ -409,6 +412,8 @@ function loadEarth() {
   })();
   return earthLoading;
 }
+// big numbers stay short on the HUD: 12,345 → 12.3k, 2,500,000 → 2.5M
+const shortNum = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
 const loadJSON = (k, d) => { try { return JSON.parse(load(k)) || d; } catch (e) { return d; } };
 const CRACK = 4;   // lava floor that glows, then gives way just before the ball gets there
 const laserLit = l => l.type !== 'fence' || !l.blink || Math.sin(time * l.w + l.ph) > -0.2;
@@ -695,8 +700,8 @@ function hud() {
   $('five').textContent = ball.five > 0 ? '✖️5 ' + Math.ceil(ball.five) : '';
   const xf = ['rocket', 'giant', 'cube'].find(k => ball[k] > 0);
   $('xform').textContent = xf ? XFORM[xf].icon + ' ' + Math.ceil(ball[xf]) : '';
-  $('gems').textContent = '💎 ' + (S.bank + S.gems - S.banked);
-  $('best').textContent = '🏆 ' + (S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best);
+  $('gems').textContent = '💎 ' + shortNum(S.bank + S.gems - S.banked);
+  $('best').textContent = '🏆 ' + shortNum(S.timed ? S.bestTime : S.mighty ? S.bestMighty : S.best);
   $('mute').textContent = muted ? '🔇' : '🔊';
 }
 function say(text, color) {
@@ -772,6 +777,7 @@ function start(mighty, fresh, wid) {
   for (const id of ['menu', 'over']) $(id).classList.add('hidden');
   for (const id of ['hud', 'powers', 'lvbar']) $(id).classList.remove('hidden');
   for (const id of ['shop', 'wdone', 'story', 'stDone', 'editor']) $(id).classList.add('hidden');
+  sparkBegin();
   if (S.story || S.custom) storyBegin();
   else if (w) {
     loadSong(S.wid); if (S.wid === 'golden') { loadEarth(); S.eMsg = 0; }
@@ -1987,6 +1993,7 @@ function nearMiss(key) {
   if (S.nmKey === key || S.world !== 'run' || time - S.nmT < 3) { S.nmKey = key; return; }
   S.nmKey = key; S.nmT = time; S.slowmo = 0.6;
   say('Close call! 😮', '#9fd8ff'); tone(420, 0.6, 'sine', 0.2, 90); noise(0.5, 0.25, 600); buzz(25);
+  if (SP.on && Math.random() < 0.5) sparkBit(['close'], true);
 }
 // ---------- the ball's trail ----------
 // glowing specks laid along the ball's path (filling the gap at high speed), fading and shrinking away
@@ -3566,6 +3573,95 @@ function cineStep(dt) {
 $('cineSkip').onclick = () => { if (CINE.sc && CINE.sc.choice) { for (const k of ['src', 'vsrc']) if (CINE[k]) { try { CINE[k].stop(); } catch (e) {} CINE[k] = null; } CINE.t = CINE.sc.len; } else cineStop(); };
 for (const [id, mode] of [['chRace', 'race'], ['chFollow', 'follow']]) $(id).onclick = () => { save('rb_spark', mode); S.sparkMode = mode; cineStop(); };
 
+// ---------- Spark on the road ----------
+// In the story she is with you: racing beside you (Race) or flying ahead to show the way (Follow).
+// From Fire Mountain on her light grows weaker, chapter by chapter. Now and then she (or the ball) says something, laughing.
+const SP = { on: false, g: null, x: 0, side: 1, trail: [], buf: {}, talkT: 0, busy: 0, bits: 0 };
+const SP_TALK = {
+  race: [['slow', 'cheat'], ['catch'], ['fun'], ['jump'], ['beat', 'again'], ['shiny']],
+  follow: [['faster'], ['wait', 'catch'], ['fun'], ['shiny'], ['jump']],
+  dim: [['dim', 'dont'], ['ok']] };
+function sparkBuild() {
+  const g = new THREE.Group();
+  const soft = canvasTex(64, 64, (c, w) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.22, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
+  const ray = canvasTex(128, 128, (c, w) => { c.translate(64, 64); for (let k = 0; k < 4; k++) { c.save(); c.rotate(k * Math.PI / 4); const gr = c.createLinearGradient(-64, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(-64, k % 2 ? -1 : -2, 128, k % 2 ? 2 : 4); c.restore(); } });
+  const add = (map, col, sc, op) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(sc); g.add(m); return m; };
+  SP.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: 0xfff4d0 })); SP.gem.scale.y = 1.45; g.add(SP.gem);
+  SP.glow = add(soft, 0xffb84a, 2.6, 0.55); SP.halo = add(soft, 0xfff0c0, 1.1, 0.9); SP.core = add(soft, 0xffffff, 0.55, 1);
+  SP.r1 = add(ray, 0xfff1c4, 2.2, 0.75); SP.r2 = add(ray, 0xffd27a, 1.5, 0.6);
+  // her light on the road below her
+  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+  SP.pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: soft, color: 0xffc070, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(SP.pool);
+  for (let i = 0; i < 26; i++) { const t = add(soft, 0xffd27a, 0.2, 0); scene.add(t); SP.trail.push({ s: t, life: 0 }); }
+  scene.add(g); SP.g = g; SP.soft = soft;
+}
+function sparkBegin() {
+  SP.on = !!(S.story && !S.custom); SP.mode = load('rb_spark') === 'race' ? 'race' : 'follow';
+  if (SP.on && !SP.g) sparkBuild();
+  if (SP.g) { SP.g.visible = SP.pool.visible = false; for (const t of SP.trail) { t.life = 0; t.s.material.opacity = 0; } }
+  SP.x = ball ? ball.x : 0; SP.lead = SP.mode === 'race' ? 0 : 7; SP.bits = 0; SP.busy = 0; $('sparkTalk').classList.remove('show');
+  SP.talkT = time + 2.2; SP.first = true;
+  if (SP.on) sparkLoadTalk();
+}
+// her light by chapter: bright, then weaker from Fire Mountain on, and flickering near the end
+const sparkPower = () => { const c = S.story ? S.story.c : 0; return [1, 1, 0.85, 0.72, 0.58, 0.46][c] || 1; };
+function sparkRender(dt) {
+  if (!SP.g) return;
+  const run = SP.on && S.world === 'run' && ['play', 'ending', 'paused'].includes(S.phase);
+  SP.g.visible = SP.pool.visible = run;
+  if (!run) { if (SP.busy) { SP.busy = 0; $('sparkTalk').classList.remove('show'); } return; }
+  const b = ball, race = SP.mode === 'race';
+  // where she flies
+  let tz, tx, ty;
+  if (race) {
+    if (Math.abs(b.x - SP.x) < 0.9) SP.side = b.x > 0 ? -1 : 1;   // stay out of the ball's way
+    tx = clamp(b.x + SP.side * 1.25, -2.6, 2.6); tz = b.z + 0.8 + Math.sin(time * 0.31) * 1.9 + Math.sin(time * 0.83) * 0.5; ty = 0.95;
+  } else { tx = Math.sin(time * 0.62) * 1.5 + Math.sin(time * 1.7) * 0.3; tz = b.z + 7.5 + Math.sin(time * 0.37) * 1.6; ty = 1.7; }
+  const k = 1 - Math.exp(-dt * (race ? 5 : 2.5));
+  SP.x += (tx - SP.x) * k; SP.lead += ((tz - b.z) - SP.lead) * (1 - Math.exp(-dt * 3));
+  const z = b.z + SP.lead, y = ty + Math.sin(time * 2.6) * 0.12;
+  Wp(SP.x, y, z, SP.g.position);
+  // her light: steady at first, weaker and unsteady later on
+  const pw = sparkPower(), fl = pw < 0.8 ? 1 + (Math.sin(time * 13.1) * Math.sin(time * 7.3 + 1)) * (1 - pw) * 0.6 : 1 + Math.sin(time * 9) * 0.04;
+  const talk = SP.busy && SP.who === 'Spark' ? 1 + Math.abs(Math.sin(time * 18)) * 0.18 : 1, L = pw * fl * talk * (race ? 0.8 : 1);
+  SP.glow.scale.setScalar(2.6 * L); SP.glow.material.opacity = 0.55 * L; SP.halo.scale.setScalar(1.1 * (0.8 + 0.2 * L)); SP.core.material.opacity = Math.min(1, L);
+  SP.r1.scale.setScalar(2.2 * L); SP.r2.scale.setScalar(1.5 * L); SP.r1.material.opacity = 0.75 * pw; SP.r2.material.opacity = 0.6 * pw;
+  SP.r1.material.rotation = time * 0.35; SP.r2.material.rotation = -time * 0.5 + 0.4;
+  SP.gem.rotation.y = time * 2.2; SP.gem.rotation.z = Math.sin(time * 1.3) * 0.25; SP.gem.material.color.setRGB(1, 0.86 + 0.1 * pw, 0.6 + 0.2 * pw);
+  Wp(SP.x, 0.03, z, SP.pool.position); SP.pool.scale.setScalar(2.4 * (0.6 + 0.4 * L) / (1 + y * 0.3)); SP.pool.material.opacity = 0.42 * pw;
+  // a trail of sparks behind her
+  if (Math.random() < dt * 34 * pw) { const t = SP.trail.find(q => q.life <= 0); if (t) { t.life = t.max = 0.5 + Math.random() * 0.5; t.s.position.copy(SP.g.position).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, 0)); t.v = (Math.random() - 0.5) * 0.4; } }
+  for (const t of SP.trail) if (t.life > 0) { t.life -= dt; const f = Math.max(0, t.life / t.max); t.s.material.opacity = f * 0.9; t.s.scale.setScalar(0.08 + 0.18 * f); t.s.position.y += (0.25 + t.v) * dt; t.s.position.x += t.v * dt; }
+  // talking
+  if (S.phase === 'play' && !SP.busy && time > SP.talkT) {
+    if (SP.first) { SP.first = false; sparkBit([race ? 'go' : 'way']); }
+    else { const pool = SP_TALK[race ? 'race' : 'follow'].concat(pw < 0.8 ? SP_TALK.dim.concat(SP_TALK.dim) : []); sparkBit(pool[Math.floor(Math.random() * pool.length)]); }
+  }
+}
+async function sparkLoadTalk() {
+  try {
+    if (!window.SPARK_TALK) await loadScript('spark_talk.js');
+    const a = ac(); if (!a) return;
+    for (const id in SPARK_TALK) if (!SP.buf[id]) { const bin = atob(SPARK_TALK[id].a), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); SP.buf[id] = await a.decodeAudioData(u8.buffer); }
+  } catch (e) {}
+}
+// one short exchange: each line plays with its words in a bubble, then a quiet while before the next
+function sparkBit(ids, now) {
+  if (!SP.on || SP.busy || !window.SPARK_TALK || (now && S.phase !== 'play')) return;
+  SP.busy = 1; let at = 0;
+  ids.forEach((id, n) => {
+    const L = SPARK_TALK[id], d = SP.buf[id] ? SP.buf[id].duration : 1.6;
+    setTimeout(() => {
+      if (!SP.busy) return;
+      SP.who = L.who; const e = $('sparkTalk'); e.querySelector('b').textContent = L.who === 'Spark' ? 'SPARK' : 'YOU'; e.querySelector('span').textContent = L.t;
+      e.classList.toggle('ball', L.who !== 'Spark'); e.classList.add('show');
+      const a = AC; if (a && SP.buf[id] && !muted) { const s = a.createBufferSource(), g = a.createGain(); g.gain.value = 1.1; s.buffer = SP.buf[id]; s.connect(g); g.connect(a.destination); s.start(); }
+    }, at * 1000);
+    at += d + 0.3;
+  });
+  setTimeout(() => { if (SP.busy) { SP.busy = 0; SP.who = ''; $('sparkTalk').classList.remove('show'); } SP.talkT = time + 13 + Math.random() * 10; }, at * 1000);
+}
+
 // ---------- the ghost race ----------
 // your best run of the same mode replays beside you as a see-through ball
 let ghostOn = load('rb_ghost_on') !== '0', ghostMesh = null;
@@ -4087,7 +4183,7 @@ function render() {
   const fov = 62 + clamp((b.speed - 24) * 0.45, 0, 16);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
   sun.intensity = 0.85 - 0.5 * S.dark;
-  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); fxRender(dt); ghostRender(); bossRender(dt); }
+  { const dt = clamp(time - (S.skyT || 0), 0, 0.1); S.skyT = time; skyRender(dt); petRender(dt); fxRender(dt); ghostRender(); sparkRender(dt); bossRender(dt); }
   const earthOn = S.wid === 'golden' && window.EARTH && EARTH.ready();
   starGroup.visible = !earthOn;
   if (earthOn) {
