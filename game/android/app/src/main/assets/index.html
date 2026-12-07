@@ -291,7 +291,6 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 </div>
 <div id="story" class="overlay hidden">
   <div class="stTop"><button class="btn small" id="stBack">←</button><h1>Story</h1><span id="stStars">⭐ 0/90</span></div>
-  <div class="stScenes"><button class="btn small" id="scIntro">🎬 Intro</button><button class="btn small" id="scShadow">🌑 Shadow</button><button class="btn small" id="scRace">🏁 Ending</button><button class="btn small" id="scFollow">✨ Ending</button></div>
   <div id="stList"></div>
 </div>
 <div id="stDone" class="overlay hidden">
@@ -2196,11 +2195,9 @@ function openStory() {
   if (el) el.scrollIntoView({ block: 'center' });
 }
 function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
-$('openStory').onclick = () => { if (!load('rb_spark')) { ac(); cinePlay('start', openStory); } else openStory(); };
-$('scIntro').onclick = () => { ac(); cinePlay('start', openStory); };
-$('scShadow').onclick = () => { ac(); cinePlay('shadow', openStory); };
-$('scRace').onclick = () => { ac(); cinePlay('race', openStory); };
-$('scFollow').onclick = () => { ac(); cinePlay('follow', openStory); };
+// Story: the intro plays at once, and once you choose (race her or follow her) the next stage starts right away
+function storyGo() { const st = storyStars(), next = st.findIndex((v, i) => !v && stageOpen(i, st)); $('story').classList.add('hidden'); playStage(next < 0 ? 0 : next); }
+$('openStory').onclick = () => { ac(); cinePlay('start', storyGo); };
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
 function storyBegin() {
@@ -2243,8 +2240,8 @@ function stageComplete() {
   if (!S.custom && S.story.boss && S.story.c === CHAPTERS.length - 1) {
     $('stDone').classList.add('hidden');
     cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => { $('stDone').classList.remove('hidden'); });
-  } else if (!S.custom && S.story.boss && S.story.c === 2 && !load('rb_shadowSeen')) {   // the middle of the story, once: the Shadow at Fire Mountain
-    save('rb_shadowSeen', 1); $('stDone').classList.add('hidden');
+  } else if (!S.custom && S.story.boss && S.story.c === 2) {   // the middle of the story: the Shadow at Fire Mountain
+    $('stDone').classList.add('hidden');
     cinePlay('shadow', () => { $('stDone').classList.remove('hidden'); });
   }
 }
