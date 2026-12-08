@@ -402,7 +402,7 @@ const WORLDS = {
   // Istanbul: open from the start, from its own button on the menu. The song plays from its start on the
   // run past the mosques and keeps playing through the leap; the Rhythm World picks it up wherever it is
   // and hops on its beat to the end
-  turkey: { n: 'Istanbul', icon: '🇹🇷', levels: 1, len: 2200, mul: 1.3, cap: 46, hard: 0.3, hop: 8, reward: 500,
+  turkey: { n: 'Istanbul', icon: '🇹🇷', levels: 1, len: 2200, mul: 1.3, cap: 46, hard: 0.3, hop: 8, reward: 500, hopSpan: 45,
     runSong: 'turkey', runSpan: 60, oneSong: true, chips: ['🕌 Mosques and lanterns', '🎵 Sebebi Yar'] } };
 const WORLD_ORDER = ['ice', 'lava', 'neon', 'space', 'golden'];
 function curW() { return S.story ? S.story.w : S.wid ? WORLDS[S.wid] : null; }
@@ -682,7 +682,7 @@ function reset() {
   cam = { back: CAM_BACK, h: CAM_H, roll: 0, jolt: 0, joltV: 0 }; camX = 0; pulled = [];
   for (const p of parts || []) p.mesh.visible = false;
   parts = [];
-  S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = [];
+  S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = []; S.hopDone = false; S.hopCam = 0;
   S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.wx = null; S.snowK = 0; S.fogK = 0;
   S.windT = rand(25, 50); S.wind = 0; S.windOn = 0; S.windWarn = 0; S.windDir = 1; S.windPow = 0; S.wet = 0; S.slopeV = 0; S.tickT = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
@@ -1461,7 +1461,10 @@ function step(dt) {
       });
       const w = curW(), early = dropEdge() != null ? DROP_RUN : 0;   // into the finale a little before the edge
       if (S.story || S.custom) {}   // a story stage or a home-made track ends at its finish line (storyStep)
-      else if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
+      else if (w && S.hopDone) {
+        const song = window.SONGS && SONGS[w.runSong], p = RMpos();
+        if ((song && p != null && p >= song.end - 0.3) || b.z - S.levelZ > 2600) { runMusicStop(true); worldComplete(); }
+      } else if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
         S.level++; S.levelZ += w.len; sfx.level();
         if (!w.oneSong && S.level > (+load('rb_wlv_' + S.wid) || 1)) save('rb_wlv_' + S.wid, S.level);
         S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
@@ -4301,6 +4304,11 @@ function render() {
     camera.position.y = by + cam.h + 2.5 * k + cam.jolt;
     look.y = by + (gy - by) * 0.35 * k + 0.2;
   }
+  if (rhythm) {
+    const want = b.fall ? 0 : b.y * 0.8 + 0.7;
+    S.hopCam = (S.hopCam || 0) + (want - (S.hopCam || 0)) * (1 - Math.exp(-(S.dt || 0.016) * 9));
+    camera.position.y += S.hopCam; look.y += S.hopCam * 0.55;
+  }
   camera.up.set(Math.sin(cam.roll), Math.cos(cam.roll), 0);
   camera.lookAt(look);
   starGroup.position.copy(camera.position);
@@ -4551,7 +4559,7 @@ function buildHop(z0, off) {
   // without the song file, fall back to a steady 82 BPM for 55 s
   const beats = song ? song.beats : Array.from({ length: 75 }, (_, k) => 0.4 + k * 0.73);
   HOP.lv = { z0, off, speed: w ? w.hop : 7,   // a gentle forward pace: the music sets the hops, not the speed
-    end: song ? song.end : 55, beats, bi: Math.max(0, beats.findIndex(t => t > off)),
+    end: song ? (w && w.hopSpan ? Math.min(song.end, off + w.hopSpan) : song.end) : 55, beats, bi: Math.max(0, beats.findIndex(t => t > off)),
     strength: song ? song.strength : beats.map((_, k) => k % 4 ? 0.2 : 1) };
   // the rhythm chosen by ear for this song (song1.js "hops", timed to the millisecond on the
   // song's own beat grid); without it, the beat. Hops under a quarter second apart are quick ones.
@@ -4579,8 +4587,9 @@ function buildHop(z0, off) {
   }
 }
 function exitRhythm() {
-  const b = ball;
-  if (curW()) return worldComplete();
+  const b = ball, w = curW();
+  if (w && w.hopSpan && !S.hopDone) return hopBackToRoad();
+  if (w) return worldComplete();
   musicRelease(); hopClear();
   S.world = 'run';
   // back on the track at the next level, with a calm stretch to get going again
@@ -4592,6 +4601,22 @@ function exitRhythm() {
   S.bank += S.gems - S.banked; S.banked = S.gems; save('rb_bank', S.bank);
   flash(true); setTimeout(() => flash(false), 120);
   say(`Level ${S.level}!\nBack to speed 🔥`, '#ff9e00'); sfx.boost();
+}
+// Istanbul: out of the Rhythm World and back on the road, with the same song going on, to its end
+function hopBackToRoad() {
+  const b = ball, a = AC;
+  S.hopDone = true; hopClear(); S.world = 'run'; S.hopCam = 0;
+  if (M.src && a) {   // hand the song back to the road's player without a break
+    if (!RM.gain) { RM.gain = a.createGain(); RM.gain.connect(a.destination); }
+    RM.gain.gain.cancelScheduledValues(a.currentTime); RM.gain.gain.setValueAtTime(muted ? 0 : 0.75, a.currentTime);
+    M.src.disconnect(); M.src.connect(RM.gain); Object.assign(RM, { src: M.src, t0: M.t0, pos0: M.pos0 }); M.src = null; M.on = false;
+  }
+  const i = Math.floor(b.z / ROW);
+  for (let j = i - 2; j < i + 30; j++) { const r = rowAt(j); Object.assign(r, { cells: r.cells.fill(FLOOR), movers: [], laser: null, power: null, tunnel: false, dirty: true }); }
+  Object.assign(b, { x: 0, y: 0, vy: 0, air: false, fall: false });
+  S.levelZ = b.z; cam = { back: CAM_BACK, h: CAM_H, roll: 0, jolt: 0, joltV: 0 };
+  flash(true); setTimeout(() => flash(false), 120);
+  say('Back on the road! 🔥\nRoll to the end of the song', TH.msg); sfx.boost();
 }
 // the end of a world: a reward the first time, and the next world can be bought
 function worldComplete() {
