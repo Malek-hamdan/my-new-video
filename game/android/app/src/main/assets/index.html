@@ -273,6 +273,14 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
       <button class="mLink" id="askClose">Close</button>
     </div>
   </div>
+  <div id="stResume" class="mSheet hidden">
+    <div class="mSheetBox">
+      <h3 id="resTitle">Stage</h3>
+      <button class="mMode" id="resGo"><i>▶️</i><span><b>Continue</b><small id="resInfo"></small></span></button>
+      <button class="mMode" id="resNew"><i>↺</i><span><b>Start over</b><small>From the beginning of the stage</small></span></button>
+      <button class="mLink" id="resClose">Close</button>
+    </div>
+  </div>
   <div id="modes" class="mSheet hidden">
     <div class="mSheetBox">
       <h3>Game Modes</h3>
@@ -586,7 +594,7 @@ function makeRow(i) {
   if (!S.story && !S.custom) return makeRow0(i);
   if (S.custom) return customRow(i);
   const rnd = Math.random; Math.random = seeded(S.story.idx * 7919 + i * 104729 + 17);
-  try { const r = makeRow0(i); if (i * ROW < S.story.w.len) S.gemsAll += r.gems.length; return r; } finally { Math.random = rnd; }
+  try { const r = makeRow0(i); if (i * ROW < S.story.w.len && i * ROW >= (S.resumed || 0)) { S.gemsAll += r.gems.length; S.gemRow[i] = r.gems.length; } return r; } finally { Math.random = rnd; }
 }
 function makeRow0(i) {
   const row = newRow();
@@ -700,7 +708,7 @@ function reset() {
   S.windT = rand(25, 50); S.wind = 0; S.windOn = 0; S.windWarn = 0; S.windDir = 1; S.windPow = 0; S.wet = 0; S.slopeV = 0; S.tickT = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
   if (typeof bossClear === 'function') bossClear();
-  S.gemsGot = 0; S.gemsAll = 0;
+  S.gemsGot = 0; S.gemsAll = 0; S.gemRow = {};
   const w = curW();
   S.turbo = !w && S.startZ >= TURBO_AT ? 1 : 0;
   S.hard = w ? w.hard : S.mighty ? 1 : clamp01Hard(S.startZ);
@@ -790,10 +798,13 @@ function start(mighty, fresh, wid) {
   // normal runs start at the furthest level reached so far, unless asked to start over; worlds at their own.
   // Play Again goes back to where this run began (only a paid continue picks up where the ball was lost)
   // a one-song world (Istanbul) is one piece, so it always starts from the run
-  if (S.story || S.custom) S.startZ = 0;
+  const res = S.story && S.resumeNext && S.resumeNext.i === S.story.idx ? S.resumeNext : null; S.resumeNext = null;
+  if (S.story || S.custom) S.startZ = res ? res.z : 0;
   else if (typeof mighty === 'boolean') S.startZ = w ? (w.oneSong ? 0 : (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len) : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
   applyTheme(S.wid || 'classic');
   ac(); reset();
+  if (res) { S.gemsGot = res.got; S.gemsAll = res.before; S.continues = res.cont; S.levelZ = 0; S.resumed = res.z; S.gemBase = res.before; } else S.resumed = S.gemBase = 0;
+  S.resSaveZ = S.startZ;
   S.phase = 'play';
   for (const id of ['menu', 'over']) $(id).classList.add('hidden');
   for (const id of ['hud', 'powers', 'lvbar']) $(id).classList.remove('hidden');
@@ -1035,6 +1046,7 @@ function revive() {
 }
 function end(fell) {
   if (S.phase !== 'play') return;
+  if (S.story && !S.story.boss) save('rb_stResume', '');   // a lost run starts the stage over
   S.phase = 'ending'; S.endT = fell ? 1.6 : 0.9; S.endFell = fell;
   sparkEvent(fell ? 'fall' : 'crash', 2);
   musicStop(true); runMusicStop(true);
@@ -1138,6 +1150,7 @@ for (const b of $('setFps').children) b.onclick = () => { fps = +b.dataset.f; sa
 for (const b of $('setQuality').children) b.onclick = () => { quality = b.dataset.q; save('rb_quality', quality); applyQuality(); settingsUI(); };
 function pause() {
   if (S.phase !== 'play') return;
+  stageSave();
   S.phase = 'paused'; touch = null;
   // every song stops outright (not just the sound engine), and picks up from the same moment on resume
   S.resumeM = M.on ? musicPos(0) : null; musicStop();
@@ -2235,7 +2248,17 @@ function openStory() {
   const next = st.findIndex((v, i) => !v && stageOpen(i, st)); const el = $('stList').querySelector(`[data-st="${next}"]`);
   if (el) el.scrollIntoView({ block: 'center' });
 }
-function playStage(i) { S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
+function playStage(i, ask = true) {
+  const r = ask && stageSaved(i);
+  if (r) {
+    const g = STAGES[i], ch = CHAPTERS[g.c];
+    $('resTitle').textContent = `${ch.icon} Stage ${g.c + 1}-${g.k + 1}`;
+    $('resInfo').textContent = `From ${r.z} m of ${g.w.len} m · ${Math.round(r.z / g.w.len * 100)}%`;
+    $('resGo').onclick = () => { $('stResume').classList.add('hidden'); S.resumeNext = r; playStage(i, false); };
+    $('resNew').onclick = () => { $('stResume').classList.add('hidden'); save('rb_stResume', ''); playStage(i, false); };
+    $('stResume').classList.remove('hidden'); return;
+  }
+  S.timed = false; S.storyNext = STAGES[i]; start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
 // Story: the intro plays at once, and once you choose (race her or follow her) the next stage starts right away
 function storyGo() { const st = storyStars(), next = st.findIndex((v, i) => !v && stageOpen(i, st)); $('story').classList.add('hidden'); playStage(next < 0 ? 0 : next); }
 $('openStory').onclick = () => {
@@ -2247,23 +2270,32 @@ $('openStory').onclick = () => {
   $('sparkAsk').classList.remove('hidden');
 };
 for (const id of ['askSame', 'askOther']) $(id).onclick = () => { const m = $(id).dataset.m; save('rb_spark', m); S.sparkMode = m; $('sparkAsk').classList.add('hidden'); storyGo(); };
+$('resClose').onclick = () => $('stResume').classList.add('hidden');
 $('askClose').onclick = () => $('sparkAsk').classList.add('hidden');   // the intro only the first time; after that, straight to your next stage
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
 function storyBegin() {
   if (S.custom) { say('✏️ Your track!\nGo!', '#b388ff'); return; }
   const g = S.story, ch = CHAPTERS[g.c];
-  say(g.boss ? `🐲 BOSS!\n${ch.boss[0]}` : `${ch.icon} Stage ${g.c + 1}-${g.k + 1}\n${ch.n}`, ch.c);
+  say(g.boss ? `🐲 BOSS!\n${ch.boss[0]}` : S.resumed ? `${ch.icon} Stage ${g.c + 1}-${g.k + 1}\nContinue ▶ ${Math.floor(S.resumed)} m` : `${ch.icon} Stage ${g.c + 1}-${g.k + 1}\n${ch.n}`, ch.c);
   if (g.boss) bossStart(ch);
 }
 function storyStep(dt) {
   const b = ball;
   if (S.custom && b.z >= S.custom.rows * ROW) return stageComplete();
   if (S.story && !S.story.boss && b.z >= S.story.w.len) return stageComplete();
+  if (S.story && !S.story.boss && b.z - S.resSaveZ > 30) stageSave();
   if (S.boss) bossStep(dt);
 }
+// a stage left half way is kept (one at a time), so coming back offers to carry on from there
+function stageSave() {
+  const b = ball; if (!S.story || S.story.boss || b.dead || b.fall || S.phase === 'ending' || S.phase === 'over') return;
+  const row = Math.floor(b.z / ROW); let before = S.gemBase || 0; for (const k in S.gemRow) if (+k < row) before += S.gemRow[k];
+  S.resSaveZ = b.z; save('rb_stResume', JSON.stringify({ i: S.story.idx, z: row * ROW, got: S.gemsGot, before, cont: S.continues }));
+}
+const stageSaved = i => { const r = loadJSON('rb_stResume', null); return r && r.i === i && r.z > 40 ? r : null; };
 function stageComplete() {
-  const b = ball; ghostSave();
+  const b = ball; ghostSave(); if (S.story) save('rb_stResume', '');
   S.phase = 'done'; musicStop(true); runMusicStop(true); $('msg').classList.remove('show'); $('bossBar').classList.add('hidden');
   sfx.level(); buzz([60, 40, 60, 40, 200]);
   const share = S.gemsAll ? S.gemsGot / S.gemsAll : 1;
