@@ -1044,7 +1044,7 @@ function revive() {
   $('over').classList.add('hidden');
   S.phase = 'play'; S.combo = 0;
   sfx.power(); buzz([20, 30, 20]); say(`Second chance! ❤️\n-${cost} 💎`, '#ff5fa2');
-  runMusicStart(); hud(); sparkEvent('cont', 2);
+  runMusicStart(S.deadRM != null ? S.deadRM : undefined); hud(); sparkEvent('cont', 2);
 }
 function end(fell) {
   if (S.phase !== 'play') return;
@@ -1052,6 +1052,7 @@ function end(fell) {
   if (S.story && !S.story.boss) { const r = loadJSON('rb_stResume', null); if (r && r.i === S.story.idx) { r.died = 1; save('rb_stResume', JSON.stringify(r)); } }
   S.phase = 'ending'; S.endT = fell ? 1.6 : 0.9; S.endFell = fell;
   sparkEvent(fell ? 'fall' : 'crash', 2);
+  S.deadRM = RMpos();   // where the song was, so a second chance carries on from there instead of starting it over
   musicStop(true); runMusicStop(true);
 }
 function showOver(fell) {
@@ -1492,7 +1493,7 @@ function step(dt) {
       if (S.story || S.custom) {}   // a story stage or a home-made track ends at its finish line (storyStep)
       else if (w && S.hopDone) {
         const song = window.SONGS && SONGS[w.runSong], p = RMpos();
-        if ((song && p != null && p >= song.end - 0.3) || b.z - S.levelZ > 2600) { runMusicStop(true); worldComplete(); }
+        if (song && p != null ? p >= song.end - 0.3 : b.z - S.levelZ > 2600) { runMusicStop(true); worldComplete(); }   // the world ends with its song
       } else if (w && b.z - S.levelZ >= w.len - early && S.world === 'run') {
         S.level++; S.levelZ += w.len; sfx.level();
         if (!w.oneSong && S.level > (+load('rb_wlv_' + S.wid) || 1)) save('rb_wlv_' + S.wid, S.level);
