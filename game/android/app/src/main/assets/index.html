@@ -212,6 +212,15 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
 #cineEnd b{display:block;font-size:40px;letter-spacing:1px;color:#ffd27a}
 #cineEnd.lesson{font-size:20px;padding:14px 24px;background:linear-gradient(180deg,rgba(0,0,0,.6),rgba(0,0,0,.35) 80%,transparent);top:calc(11vh + 46px)}#cineEnd.lesson b{font-size:22px;margin-top:12px;letter-spacing:0}
 #cineFade{position:absolute;inset:0;background:#000;opacity:0}
+#epiCard{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;color:#efe4cc;font:300 28px Georgia,serif;letter-spacing:7px;opacity:0;pointer-events:none}
+#epiHud{position:absolute;left:18px;top:calc(11vh + 12px);color:#fff4d6;font:800 18px system-ui;text-shadow:0 2px 8px #000}
+#epiTip{position:absolute;left:0;right:0;bottom:calc(11vh + 28px);text-align:center;color:#fff;font:800 20px system-ui;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .5s}
+#epiTip.show{opacity:1}
+#epiWhite{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#epiCred{position:absolute;left:12px;right:12px;bottom:calc(11vh + 16px);text-align:center;color:#fff;opacity:0;transition:opacity 1.6s;text-shadow:0 2px 8px #000}
+#epiCred.show{opacity:1}
+#epiCred span{display:block;font:700 17px system-ui;color:#ffd27a;margin-bottom:6px}
+#settings .credits{display:block;max-width:340px;margin:10px auto 0;text-align:center;font:11px system-ui;color:#fff;opacity:.55}
 #cineGlow{position:absolute;inset:0;background:radial-gradient(circle at 50% 22%,#fffbe8 0,#ffe7a8 30%,rgba(255,210,122,.35) 60%,transparent 85%);opacity:0;pointer-events:none}
 #cineChoice{position:absolute;left:0;right:0;bottom:15vh;display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;transition:opacity .8s;pointer-events:none}
 #cineChoice.show{opacity:1;pointer-events:auto}
@@ -318,7 +327,10 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
   <div id="cineEnd"></div>
   <div id="cineGlow"></div>
   <div id="cineChoice"><button id="chRace">🏁 Race her</button><button id="chFollow">✨ Follow her light</button></div>
+  <div id="epiWhite"></div><div id="epiHud"></div><div id="epiTip"></div>
+  <div id="epiCred"><span></span></div>
   <div id="cineFade"></div>
+  <div id="epiCard">5 YEARS LATER</div>
   <button id="cineSkip">Skip ⏭</button>
 </div>
 <div id="editor" class="overlay hidden">
@@ -353,6 +365,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
       <small id="fpsNote"></small>
     </div>
   </div>
+  <small class="credits">Credits · Airplane: “Cesna Airplane” by Hardy Noer (CC BY 4.0) · Sky: Poly Haven (CC0)</small>
   <button class="btn" id="setClose">Done</button>
 </div>
 
@@ -682,7 +695,7 @@ function reset() {
   cam = { back: CAM_BACK, h: CAM_H, roll: 0, jolt: 0, joltV: 0 }; camX = 0; pulled = [];
   for (const p of parts || []) p.mesh.visible = false;
   parts = [];
-  S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = []; S.hopDone = false; S.hopCam = 0;
+  S.gems = 0; S.banked = 0; S.continues = 0; S.combo = 0; S.world = 'run'; S.rpts = 0; S.edgeSaid = null; S.dips = []; S.hopDone = false; S.hopCam = 0; S.camTop = null;
   S.timeLeft = 60; S.timeUp = false; S.slowmo = 0; S.nmT = -9; S.nmKey = null; S.dayT = 0; S.stormT = rand(35, 70); S.storm = 0; S.stormK = 0; S.wx = null; S.snowK = 0; S.fogK = 0;
   S.windT = rand(25, 50); S.wind = 0; S.windOn = 0; S.windWarn = 0; S.windDir = 1; S.windPow = 0; S.wet = 0; S.slopeV = 0; S.tickT = 0; S.boltT = 3; S.bolt = 0;
   if (typeof hopClear === 'function') hopClear();
@@ -2277,10 +2290,10 @@ function stageComplete() {
   if (!S.custom && !S.story.boss) sparkEvent('stage', 2);
   if (!S.custom && S.story.boss && S.story.c === CHAPTERS.length - 1) {
     $('stDone').classList.add('hidden');
-    cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => {
+    cinePlay(load('rb_spark') === 'race' ? 'race' : 'follow', () => cinePlay('epilogue', () => {
       $('stDone').classList.remove('hidden');
       if (!load('rb_sparkUnlocked')) { save('rb_sparkUnlocked', 1); giftPopup('✨', 'Spark is yours!', 'You finished the story.<br>Now you can play as <b>Spark</b>: find her at the top of the <b>Shop</b> and tap <b>Use</b>.'); }
-    });
+    }));
   } else if (!S.custom && S.story.boss && S.story.c === 2) {   // the middle of the story: the Shadow at Fire Mountain
     $('stDone').classList.add('hidden');
     cinePlay('shadow', () => { $('stDone').classList.remove('hidden'); });
@@ -2859,7 +2872,7 @@ function cineRender(cam) {
   }
   const pass = (m, to) => { B.quad.material = m; renderer.setRenderTarget(to); renderer.render(B.sc, B.cam); };
   renderer.setRenderTarget(B.scene); renderer.render(CINE.scene, cam);
-  B.bright.uniforms.t.value = B.scene.texture; pass(B.bright, B.a1);
+  B.bright.uniforms.t.value = B.scene.texture; B.bright.uniforms.th.value = (CINE.sc && CINE.sc.bloomTh) || 0.82; pass(B.bright, B.a1);
   const blur = (src, tmp, rw, rh, sp) => {
     B.blur.uniforms.t.value = src.texture; B.blur.uniforms.d.value.set(sp / rw, 0); pass(B.blur, tmp);
     B.blur.uniforms.t.value = tmp.texture; B.blur.uniforms.d.value.set(0, sp / rh); pass(B.blur, src);
@@ -2873,7 +2886,7 @@ function cineRender(cam) {
   U.s.value = B.scene.texture; U.sb.value = B.s1.texture; U.dep.value = B.scene.depthTexture; U.b1.value = B.a1.texture; U.b2.value = B.a2.texture;
   U.near.value = cam.near; U.far.value = cam.far; U.asp.value = w / h; U.time.value = (CINE.t % 10) * 0.37;
   const f = cam.position.distanceTo(hp);   // focus on the ball
-  U.focus.value = f; U.range.value = Math.max(2.5, f * 1.4);
+  U.focus.value = f; U.range.value = Math.max(2.5, f * 1.4) * (CINE.sc && CINE.sc.dof ? CINE.sc.dof(CINE.t) : 1);
   U.warm.value = CINE.sc && CINE.sc.grade ? CINE.sc.grade(CINE.t) : 0;
   pass(B.comp, null);
 }
@@ -2908,7 +2921,7 @@ function cineInit() {
   CINE.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.7, map: CINE.glowTex, transparent: true, depthWrite: false, color: 0xdfe6ff, fog: false })); sc.add(CINE.stars);
   for (const [c, x, y, z, s] of [[0x6a2cff, -40, 25, -90, 90], [0xff3d9a, 50, 10, -100, 70], [0x2c7dff, 10, 45, -110, 80]]) {
     const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: c, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    neb.position.set(x, y, z); neb.scale.setScalar(s); sc.add(neb);
+    neb.position.set(x, y, z); neb.scale.setScalar(s); sc.add(neb); (CINE.nebs = CINE.nebs || []).push(neb);
   }
   CINE.hero = cineFace('ball'); sc.add(CINE.hero);
   { const u = CINE.hero.userData; u.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); u.aura.scale.setScalar(3.2); CINE.hero.add(u.aura);
@@ -3565,7 +3578,458 @@ const CINE_SHADOW = {
     $('cineFade').style.opacity = sstep(86.3, 87.8, t);
   }
 };
-const SCENES = { start: CINE_START, race: CINE_RACE, follow: CINE_FOLLOW, shadow: CINE_SHADOW };
+// ---- the epilogue, after either ending: five years later the ball runs down a runway, leaps onto a small plane as it
+// takes off, and flies it through the sky to M83's "Outro"; near the song's end the camera lets the plane go into the sunset ----
+const EPI = { SA: 21, PS: 0.55, SEAT: 1.9 };   // SA: the song starts (and the plane lifts off) here; PS: the plane's scale
+EPI.LEN = 247;   // the song runs from the scene's start, so its cues sit at song time minus SA on the flight clock
+// the plane, rebuilt from epi_plane.js (Cessna Airplane by Hardy Noer, CC BY 4.0; nose along -x, wings along z)
+// the moving surfaces, found by where they sit on the model (nose to -x, wings along z, right wing at -z):
+// ailerons on the outer trailing edge, the elevator behind the tail plane, and the wings bending a little under load
+EPI.cs = { uAil: { value: 0 }, uElev: { value: 0 }, uFlex: { value: 0 } };
+function epiFlexMat(m) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, EPI.cs);
+    sh.vertexShader = 'uniform float uAil, uElev, uFlex;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec3 p0 = position; float az = abs(p0.z);
+        if (p0.y > 0.95) {
+          float wa = smoothstep(8.9, 9.2, az) * (1. - smoothstep(12.3, 12.6, az));
+          transformed.y += max(0., p0.x + 2.3) * uAil * (p0.z < 0. ? 1. : -1.) * wa;
+          float k = smoothstep(2.6, 13.2, az); transformed.y += uFlex * k * k;
+        }
+        if (p0.y > -1.05 && p0.y < -0.4) transformed.y += max(0., p0.x - 7.0) * uElev * smoothstep(0.3, 0.5, az);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'epiflex';
+}
+function epiPlaneMesh() {
+  const D = window.EPI_PLANE, bin = atob(D.bin), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const buf = u8.buffer, lo = D.lo, hi = D.hi, tl = new THREE.TextureLoader();
+  const tex = D.tex.map(s => { const t = tl.load(s); t.flipY = false; t.anisotropy = 4; return t; });
+  const g = new THREE.Group(), body = new THREE.Group(), prop = new THREE.Group(); g.add(body, prop);
+  const pb = new THREE.Box3();
+  for (const p of D.parts) {
+    let o = p.off; const q = new Uint16Array(buf, o, p.n * 3); o += p.n * 6;
+    const nq = new Int8Array(buf, o, p.n * 3); o += p.n * 3; o = (o + 3) & ~3;
+    const pos = new Float32Array(p.n * 3), nor = new Float32Array(p.n * 3);
+    for (let i = 0; i < p.n * 3; i++) { const a = i % 3; pos[i] = lo[a] + q[i] / 65535 * (hi[a] - lo[a]); nor[i] = nq[i] / 127; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (p.uv) {
+      const uq = new Uint16Array(buf, o, p.n * 2); o += p.n * 4; const uv = new Float32Array(p.n * 2);
+      for (let i = 0; i < p.n * 2; i++) { const a = i % 2; uv[i] = p.uv[a] + uq[i] / 65535 * (p.uv[a + 2] - p.uv[a]); }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    geo.setIndex(new THREE.BufferAttribute(p.i32 ? new Uint32Array(buf, o, p.ni) : new Uint16Array(buf, o, p.ni), 1));
+    const glass = p.g !== 'prop' && p.m.t < 0 && p.m.c[0] + p.m.c[1] + p.m.c[2] < 0.01;   // the windows: clear, so the ball shows inside
+    const m = glass ? new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ color: new THREE.Color(...p.m.c), roughness: 0.3, metalness: 0.18, map: p.m.t >= 0 ? tex[p.m.t] : null });
+    if (!glass && p.g !== 'prop') epiFlexMat(m);
+    const mesh = new THREE.Mesh(geo, m); if (glass) mesh.renderOrder = 2; (p.g === 'prop' ? prop : body).add(mesh);
+    if (p.g === 'prop') { geo.computeBoundingBox(); pb.union(geo.boundingBox); }
+  }
+  const c = pb.getCenter(new THREE.Vector3());
+  for (const m of prop.children) m.geometry.translate(-c.x, -c.y, -c.z);
+  prop.position.copy(c);
+  // a spinning disc of blur in front, for when the blades turn too fast to see
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  disc.rotation.y = Math.PI / 2; disc.position.copy(c); disc.position.x -= 0.35; g.add(disc);
+  g.userData = { body, prop, disc };
+  return g;
+}
+const epiTex = (w, h, draw) => { const t = canvasTex(w, h, draw); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+function epiInit() {
+  if (CINE.sets.sky) return;
+  const sc = CINE.scene, G = new THREE.Group(); sc.add(G); CINE.sets.sky = G;
+  // the sky: a gradient dome with the sun and its glow
+  // a real sky photographed all round (Poly Haven, CC0), warmed by the hour; the gradient and the low sun are painted over it
+  const pano = window.EPI_SKY_DAY ? new THREE.TextureLoader().load(EPI_SKY_DAY) : null;
+  if (pano) { pano.wrapS = THREE.RepeatWrapping; pano.minFilter = THREE.LinearFilter; pano.generateMipmaps = false; }
+  EPI.skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(0, 0.3, -1) }, haze: { value: 0.4 },
+    pano: { value: pano }, pk: { value: pano ? 1 : 0 }, tTop: { value: new THREE.Color(1, 1, 1) }, tHor: { value: new THREE.Color(1, 1, 1) } };
+  EPI.sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), new THREE.ShaderMaterial({ uniforms: EPI.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 top, hor, sunC, sunD, tTop, tHor; uniform float haze, pk; uniform sampler2D pano; varying vec3 vD;
+      void main(){ vec3 d = normalize(vD); float y = d.y;
+        vec3 c = mix(hor, top, pow(clamp(y, 0., 1.), 0.55));
+        if (pk > 0.) {
+          // the photo: its own sun is turned to the back (+z), out of the way of the setting sun ahead
+          vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2832 + 0.5 - 0.1504), 1. - clamp(acos(clamp(y, -1., 1.)) / 3.14159 * (512. / 300.), 0., 0.995));
+          vec3 p = texture2D(pano, uv).rgb * mix(tHor, tTop, pow(clamp(y, 0., 1.), 0.6));
+          c = mix(c, p, pk * smoothstep(-0.08, 0.04, y));
+        }
+        c = mix(c, hor * 0.92, smoothstep(0., -0.25, y));
+        float s = max(dot(d, normalize(sunD)), 0.);
+        c += sunC * (pow(s, 900.) * 6. + pow(s, 60.) * 0.55 + pow(s, 6.) * haze);
+        gl_FragColor = vec4(c, 1.); }` }));
+  EPI.sky.renderOrder = -10; G.add(EPI.sky);
+  EPI.sun = new THREE.DirectionalLight(0xffffff, 1.5); G.add(EPI.sun, EPI.sun.target);
+  EPI.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b7558, 0.75); G.add(EPI.hemi);
+  // the land far below: fields, hedges and lanes, on a sheet that travels with the camera
+  const fields = epiTex(512, 512, (g, w) => {
+    const cols = ['#5f7d3a', '#6f8c41', '#8a9a4a', '#b8a65a', '#4f6e35', '#7a8f45', '#a39550', '#5b7a44', '#c2b06a', '#68833d'];
+    g.fillStyle = '#5d7a3c'; g.fillRect(0, 0, w, w);
+    let y = 0; while (y < w) { const hgt = rand(40, 110); let x = 0; while (x < w) { const wd = rand(50, 150); g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.fillRect(x, y, wd, hgt); for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(x, y + k * hgt / 14, wd, 1); } x += wd; } y += hgt; }
+    g.strokeStyle = 'rgba(40,55,25,.65)'; g.lineWidth = 3; for (let k = 0; k < 14; k++) { g.beginPath(); g.moveTo(rand(0, w), 0); g.lineTo(rand(0, w), w); g.stroke(); g.beginPath(); g.moveTo(0, rand(0, w)); g.lineTo(w, rand(0, w)); g.stroke(); }
+    g.strokeStyle = 'rgba(214,200,170,.7)'; g.lineWidth = 2; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(rand(0, w), 0); g.bezierCurveTo(rand(0, w), w * 0.3, rand(0, w), w * 0.7, rand(0, w), w); g.stroke(); }
+    for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${30 + rand(0, 20)},${50 + rand(0, 25)},${20 + rand(0, 10)},.8)`; g.beginPath(); g.arc(rand(0, w), rand(0, w), rand(2, 6), 0, 7); g.fill(); }
+  });
+  fields.repeat.set(12, 12); fields.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // the land as a real drone photo (Pexels), mirrored from tile to tile so no seam shows; the painted fields stand in without it
+  EPI.tileW = 500; EPI.tileH = 500;
+  let land = fields;
+  if (window.EPI_GROUND) {
+    land = new THREE.TextureLoader().load(EPI_GROUND); land.wrapS = land.wrapT = THREE.MirroredRepeatWrapping;
+    land.anisotropy = renderer.capabilities.getMaxAnisotropy(); EPI.tileW = 1700; EPI.tileH = 1700 * 1181 / 2048; land.repeat.set(6000 / EPI.tileW, 6000 / EPI.tileH);
+  }
+  EPI.ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ map: land, roughness: 1 }));
+  EPI.ground.rotation.x = -Math.PI / 2; EPI.ground.position.y = -0.1; G.add(EPI.ground);
+  // the airfield: a runway with its markings, lights along the edges, a hangar, trees
+  const R = new THREE.Group(); G.add(R); EPI.field = R;
+  const asph = epiTex(256, 1024, (g, w, h) => {
+    g.fillStyle = '#3b3c3e'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 5000; k++) { const v = 45 + rand(-14, 14); g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(rand(0, w), rand(0, h), 2, 2); }
+    g.fillStyle = '#e8e6df'; for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 3, y, 6, 70);
+    g.fillRect(8, 0, 5, h); g.fillRect(w - 13, 0, 5, h);
+    g.fillStyle = 'rgba(20,20,20,.35)'; for (let k = 0; k < 30; k++) g.fillRect(w / 2 + rand(-60, 60), rand(0, h), rand(3, 8), rand(40, 160));
+  });
+  asph.repeat.set(1, 12); asph.anisotropy = 8;
+  const run = new THREE.Mesh(new THREE.PlaneGeometry(30, 1500), new THREE.MeshStandardMaterial({ map: asph, roughness: 0.9 }));
+  run.rotation.x = -Math.PI / 2; run.position.set(0, 0.12, -650); run.material.polygonOffset = true; run.material.polygonOffsetFactor = -4; R.add(run);
+  const lampM = new THREE.MeshBasicMaterial({ color: 0xfff2c8 });
+  EPI.lamps = [];
+  for (let z = 40; z > -1400; z -= 30) for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.5, 6), lampM); l.position.set(s * 16, 0.25, z); R.add(l); }
+  const hangM = new THREE.MeshStandardMaterial({ color: 0x8f9499, roughness: 0.6, metalness: 0.3 });
+  const hang = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 36, 24, 1, false, 0, Math.PI), hangM); hang.rotation.set(Math.PI / 2, 0, Math.PI / 2); hang.position.set(-46, 0, 30); R.add(hang);
+  const doorM = new THREE.MeshStandardMaterial({ color: 0x2c2f33 }); const door = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), doorM); door.position.set(-27.9, 5, 30); door.rotation.y = Math.PI / 2; R.add(door);
+  const tower = new THREE.Group(); tower.position.set(40, 0, -60); R.add(tower);
+  { const tb = new THREE.Mesh(new THREE.BoxGeometry(4, 14, 4), new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.8 })); tb.position.y = 7; tower.add(tb);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.4, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x2f4f63, roughness: 0.2, metalness: 0.5 })); cab.position.y = 15.6; tower.add(cab); }
+  const treeM = new THREE.MeshStandardMaterial({ color: 0x3e5a2c, roughness: 1, flatShading: true }), trunkM = new THREE.MeshStandardMaterial({ color: 0x4a3626 });
+  for (let k = 0; k < (window.EPI_GROUND ? 0 : 140); k++) {   // (the photo has its own trees)
+    const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(30, 120), z = rand(60, -1500), h = rand(5, 11);
+    if (Math.abs(x) < 34 && z > -80) continue;
+    const t = new THREE.Group(); t.position.set(x, 0, z); R.add(t);
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(h * 0.45, 0), treeM); c.position.y = h * 0.75; c.scale.y = 1.3; t.add(c);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, h * 0.4, 5), trunkM); tr.position.y = h * 0.2; t.add(tr);
+  }
+  // clouds: soft puffs, a few to a cloud, lit from above and shaded below
+  const puff = canvasTex(128, 128, (g, w) => {
+    for (let k = 0; k < 9; k++) { const x = rand(34, 94), y = rand(40, 90), r = rand(18, 34), gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }
+  });
+  EPI.puffTex = puff; EPI.clouds = [];
+  for (let k = 0; k < 46; k++) {
+    const c = new THREE.Group(); G.add(c); const n = 5 + (k % 4), parts = [];
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.95, rotation: rand(0, 6.28) });
+      const sp = new THREE.Sprite(m); c.add(sp); parts.push({ sp, x: rand(-1, 1), y: rand(-0.25, 0.45), z: rand(-0.6, 0.6), s: rand(0.55, 1.05) });
+    }
+    EPI.clouds.push({ g: c, parts, size: 30, z: 0 });
+  }
+  // the cloud deck: a ceiling seen from below, a sea of cloud seen from above
+  const deckT = epiTex(512, 512, (g, w) => {
+    g.clearRect(0, 0, w, w);
+    for (let k = 0; k < 520; k++) { const x = rand(0, w), y = rand(0, w), r = rand(14, 60), a = rand(0.12, 0.3);
+      for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w]]) { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } }
+  });
+  deckT.repeat.set(10, 10);
+  EPI.deck = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ map: deckT, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 1 }));
+  EPI.deck.rotation.x = -Math.PI / 2; EPI.deck.position.y = 262; G.add(EPI.deck);
+  EPI.deck2 = EPI.deck.clone(); EPI.deck2.material = EPI.deck.material.clone(); EPI.deck2.position.y = 250; G.add(EPI.deck2);
+  // the plane
+  if (window.EPI_PLANE) {
+    const p = epiPlaneMesh(); p.rotation.y = -Math.PI / 2; p.scale.setScalar(EPI.PS);
+    EPI.plane = new THREE.Group(); EPI.plane.add(p); EPI.pm = p; G.add(EPI.plane);
+    // the glint: the sun caught on the wing when the plane banks into it
+    const bb = new THREE.Box3().setFromObject(p), gt = epiTex(128, 128, (x, w, h) => {
+      const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.12, 'rgba(255,244,220,0.8)'); r.addColorStop(0.4, 'rgba(255,214,160,0.15)'); r.addColorStop(1, 'rgba(255,200,140,0)');
+      x.fillStyle = r; x.fillRect(0, 0, 128, 128); x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,248,230,0.7)';
+      x.fillRect(0, 62, 128, 4); x.fillRect(62, 0, 4, 128); });
+    EPI.glint = [];
+    for (const [gx, gz] of [[0.55, 0.05], [-0.55, 0.05], [0, -0.35]]) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: true, depthTest: false, fog: false }));
+      sp.position.set(bb.max.x * gx, 0.5, mix(bb.min.z, bb.max.z, 0.5 + gz * 0.5)); sp.scale.setScalar(1); sp.renderOrder = 5; EPI.plane.add(sp); EPI.glint.push(sp);
+    }
+    EPI.pbb = bb;
+    EPI.plane.rotation.order = 'YXZ';
+  }
+  // her lights to gather in the sky, and gold rings to fly through
+  EPI.motes = []; EPI.rings = [];
+  for (let k = 0; k < 40; k++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffd98a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const r = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.rayTex, color: 0xfff1c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    s.add(r); s.visible = false; G.add(s); EPI.motes.push({ s, r, it: null });
+  }
+  const ringM = new THREE.MeshBasicMaterial({ color: 0xffcf6a, transparent: true, opacity: 0.9, fog: false });
+  for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(6, 0.32, 10, 48), ringM.clone()); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: CINE.glowTex, color: 0xffc860, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.scale.setScalar(20); r.add(gl); r.visible = false; G.add(r); EPI.rings.push({ m: r, it: null }); }
+  // the aged ball: a faded, scuffed shell with a plaster on it
+  const scuff = canvasTex(512, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let k = 0; k < 70; k++) { g.strokeStyle = `rgba(${rand(60, 110)},${rand(55, 95)},${rand(45, 80)},${rand(0.25, 0.6)})`; g.lineWidth = rand(0.6, 2); g.beginPath(); const x = rand(0, w), y = rand(h * 0.1, h * 0.9); g.moveTo(x, y); g.lineTo(x + rand(-30, 30), y + rand(-8, 8)); g.stroke(); }
+    for (let k = 0; k < 26; k++) { const x = rand(0, w), y = rand(0, h), r = rand(6, 22), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(90,80,65,.35)'); gr.addColorStop(1, 'rgba(90,80,65,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  });
+  EPI.scuff = new THREE.Mesh(new THREE.SphereGeometry(1.004, 40, 28), new THREE.MeshStandardMaterial({ map: scuff, transparent: true, roughness: 0.9, depthWrite: false }));
+  const plM = new THREE.MeshStandardMaterial({ color: 0xe9cfa8, roughness: 0.85 });
+  EPI.plaster = new THREE.Group();
+  for (const r of [0.6, -0.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.13, 0.03), plM); b.rotation.z = r; EPI.plaster.add(b); }
+  EPI.plaster.position.set(-0.52, 0.62, 0.62); EPI.plaster.lookAt(-1.1, 1.3, 1.3);
+  // the engine: a low drone that rises with speed
+  EPI.input = { tx: 0, ty: 0, down: null };
+  // the drag is a stick: how far the finger moved from where it went down; letting go centres it, and the plane drifts on and levels out by itself
+  const pd = e => { if (!(CINE.on && CINE.name === 'epilogue')) return; EPI.input.down = [e.clientX, e.clientY]; EPI.tap = true; };
+  const pm = e => { const d = EPI.input.down; if (!d || !(CINE.on && CINE.name === 'epilogue')) return; const w = innerWidth, h = innerHeight; EPI.input.tx = clamp((e.clientX - d[0]) / (w * 0.25), -1, 1); EPI.input.ty = clamp(-(e.clientY - d[1]) / (h * 0.18), -1, 1); };
+  const pu = () => { EPI.input.down = null; EPI.input.tx = 0; EPI.input.ty = 0; };
+  addEventListener('pointerdown', pd); addEventListener('pointermove', pm); addEventListener('pointerup', pu); addEventListener('pointercancel', pu);
+}
+// the pace along the way (units a second), the ground covered, and the path's height, all by scene time
+function epiTables() {
+  if (EPI.Z) return;
+  const n = Math.ceil(EPI.LEN / 0.05) + 2, SA = EPI.SA; EPI.Z = new Float32Array(n);
+  const v = t => { if (t < 16) return 15.5 * sstep(4.5, 13, t); if (t < SA) return 15.5; const s = t - SA; return s < 4 ? mix(15.5, 34, sstep(0, 4, s)) : s < 74 ? 34 : s < 119 ? mix(34, 42, sstep(74, 119, s)) : mix(42, 48, sstep(119, 129, s)); };
+  for (let i = 1; i < n; i++) EPI.Z[i] = EPI.Z[i - 1] - v((i - 0.5) * 0.05) * 0.05;
+}
+const epiZ = t => { const f = clamp(t / 0.05, 0, EPI.Z.length - 2), i = Math.floor(f); return mix(EPI.Z[i], EPI.Z[i + 1], f - i); };
+// the height of the flight path at song time s: off the ground, up to cruise, up through the clouds, above them
+const epiAlt = s => s < 1.2 ? 0 : mix(0, 120, sstep(1.2, 30, s)) + mix(0, 35, sstep(35, 70, s)) + mix(0, 160, sstep(79, 119, s)) + mix(0, 25, sstep(129, 179, s));
+// what to gather: lines and arcs of light, and a gold ring now and then (song time, side, height)
+function epiItems() {
+  if (EPI.items) return;
+  const it = EPI.items = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let s = 8; s < 175; s += 3.2) {
+    const x0 = (rnd() * 2 - 1) * 18, y0 = (rnd() * 2 - 1) * 7, x1 = (rnd() * 2 - 1) * 18, y1 = (rnd() * 2 - 1) * 7, n = 5;
+    for (let k = 0; k < n; k++) { const u = k / (n - 1); it.push({ s: s + u * 1.6, x: mix(x0, x1, sstep(0, 1, u)), y: mix(y0, y1, sstep(0, 1, u)), ring: false, got: false }); }
+    if (s > 36 && Math.floor(s / 3.2) % 4 === 0) it.push({ s: s + 2.6, x: (rnd() * 2 - 1) * 12, y: (rnd() * 2 - 1) * 5, ring: true, got: false });
+  }
+  it.sort((a, b) => a.s - b.s);
+}
+// the colours of the day as the song goes on: morning, the golden build, a sunset above the clouds
+const EPI_SKY = [
+  { s: -30, top: 0x5a8ac8, hor: 0xe8dcc8, sun: 0xffe4b8, el: 0.3, haze: 0.4, li: 1.55 },
+  { s: 69, top: 0x5a80bf, hor: 0xf2cfa4, sun: 0xffd090, el: 0.2, haze: 0.45, li: 1.5 },
+  { s: 119, top: 0x5060a0, hor: 0xffbd7c, sun: 0xffb060, el: 0.09, haze: 0.55, li: 1.5 },
+  { s: 179, top: 0x4c4c8a, hor: 0xffa565, sun: 0xff9c4c, el: 0.045, haze: 0.65, li: 1.4 },
+  { s: 224, top: 0x403a74, hor: 0xff955a, sun: 0xff8c40, el: 0.015, haze: 0.7, li: 1.25 }];
+function epiSkyAt(s) {
+  let i = 0; while (i < EPI_SKY.length - 2 && EPI_SKY[i + 1].s <= s) i++;
+  const a = EPI_SKY[i], b = EPI_SKY[i + 1], k = sstep(a.s, b.s, s), C = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), k);
+  return { top: C(a.top, b.top), hor: C(a.hor, b.hor), sun: C(a.sun, b.sun), el: mix(a.el, b.el, k), haze: mix(a.haze, b.haze, k), li: mix(a.li, b.li, k) };
+}
+function epiChime(ring) {
+  if (ring) [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5, 'sine', 0.07, null, i * 0.07));
+  else { tone(1568 * (1 + (EPI.got % 5) * 0.06), 0.35, 'sine', 0.05); tone(2350, 0.25, 'sine', 0.025, null, 0.04); }
+}
+function epiEngine(on, level) {
+  const a = AC; if (!a) return;
+  if (on && !EPI.eng && !muted) {
+    const g = a.createGain(); g.gain.value = 0; g.connect(a.destination);
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(g);
+    const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 48; o1.connect(lp); o1.start();
+    const o2 = a.createOscillator(); o2.type = 'square'; o2.frequency.value = 96.5; const g2 = a.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(lp); o2.start();
+    const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const ns = a.createBufferSource(); ns.buffer = nb; ns.loop = true; const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 700; nf.Q.value = 0.6; const ng = a.createGain(); ng.gain.value = 0.5; ns.connect(nf); nf.connect(ng); ng.connect(g); ns.start();
+    EPI.eng = { g, o1, o2, ns, lp };
+  }
+  const E = EPI.eng; if (!E) return;
+  if (!on) { try { E.g.gain.setTargetAtTime(0, a.currentTime, 0.3); setTimeout(() => { try { E.o1.stop(); E.o2.stop(); E.ns.stop(); } catch (e) {} }, 1500); } catch (e) {} EPI.eng = null; return; }
+  const now = a.currentTime; E.g.gain.setTargetAtTime(muted ? 0 : level * 0.09, now, 0.25);
+  E.o1.frequency.setTargetAtTime(42 + level * 40, now, 0.3); E.o2.frequency.setTargetAtTime(85 + level * 80, now, 0.3); E.lp.frequency.setTargetAtTime(300 + level * 500, now, 0.3);
+}
+function epiAged(on) {
+  const H = CINE.hero, u = H.userData;
+  if (on) {
+    if (!EPI.oldMat) { EPI.oldMat = u.shell.material; EPI.agedMat = ballMesh.material.clone(); if (EPI.agedMat.color) EPI.agedMat.color.multiply(new THREE.Color(0.8, 0.78, 0.74)); EPI.agedMat.roughness = 0.75; if ('clearcoat' in EPI.agedMat) EPI.agedMat.clearcoat = 0.1; }
+    u.shell.material = EPI.agedMat; u.shell.add(EPI.scuff); u.body.add(EPI.plaster);
+  } else if (EPI.oldMat) { u.shell.material = EPI.oldMat; u.shell.remove(EPI.scuff); u.body.remove(EPI.plaster); }
+}
+const CINE_EPILOGUE = {
+  len: EPI.LEN, song: 'outro', fadeIn: 9, set: 'sky', bloomTh: 0.94, voice: false,
+  rolling: t => EPI.jumpT == null || t < EPI.jumpT,   // once he leaps he sits still on the wing
+  title: 'Now and forever,<br><b>I carry her light.</b>',
+  grade: t => mix(0.12, 0.45, sstep(135, 160, t)),
+  dof: t => t < 8 ? 1.4 : t < EPI.SA ? 6 : 60,   // in the air the far sky stays sharp
+  begin() {
+    epiInit(); epiTables(); epiItems(); epiAged(true); EPI.ready = !!EPI.plane;
+    for (const k in CINE.sets) CINE.sets[k].visible = k === 'sky';
+    for (const it of EPI.items) it.got = false;
+    Object.assign(EPI, { got: 0, jumpT: null, bx: -9.5, px: 0, py: 0, vx: 0, vy: 0, roll: 0, pit: 0, flex: 0, fv: 0, camP: null, free: null, tap: false, lastT: 0 });
+    EPI.input.tx = EPI.input.ty = 0; EPI.input.down = null;
+    for (const m of EPI.motes) { m.it = null; m.s.visible = false; } for (const r of EPI.rings) { r.it = null; r.m.visible = false; }
+    $('epiCard').style.opacity = 1; $('epiHud').textContent = ''; $('epiTip').classList.remove('show'); $('epiCred').classList.remove('show'); $('epiWhite').style.opacity = 0;
+  },
+  end() { epiAged(false); epiEngine(false); $('epiCard').style.opacity = 0; $('epiHud').textContent = ''; $('epiTip').classList.remove('show'); $('epiCred').classList.remove('show'); $('epiWhite').style.opacity = 0; },
+  play(t, dt) {
+    if (!EPI.ready) { CINE.camAt = { p: [0, 2, 6], l: [0, 1, 0] }; return; }   // still loading: the title card covers it
+    const SA = EPI.SA, s = t - SA, H = CINE.hero, u = H.userData, P = EPI.plane, I = EPI.input;
+    if (t < EPI.lastT - 0.5) { EPI.jumpT = null; EPI.got = 0; for (const it of EPI.items) it.got = false; }   // the clock went back (the song only just started)
+    EPI.lastT = t;
+    CINE.shadow.visible = false; if (CINE.gate) CINE.gate.visible = false;
+    { const kx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ky = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+      if (kx || ky) { I.tx = kx; I.ty = ky; I.kb = true; } else if (I.kb) { I.tx = I.ty = 0; I.kb = false; } }
+    // the light of the day
+    const L = epiSkyAt(s), sd = new THREE.Vector3(0.35, Math.sin(L.el), -1).normalize();
+    EPI.skyU.top.value.copy(L.top); EPI.skyU.hor.value.copy(L.hor);
+    { const k1 = sstep(40, 119, s), k2 = sstep(119, 215, s);
+      EPI.skyU.tHor.value.setRGB(mix(mix(1.08, 1.32, k1), 1.42, k2), mix(mix(1.0, 0.94, k1), 0.84, k2), mix(mix(0.9, 0.72, k1), 0.58, k2));
+      EPI.skyU.tTop.value.setRGB(mix(mix(1.02, 1.05, k1), 0.95, k2), mix(mix(1.0, 0.92, k1), 0.8, k2), mix(mix(0.97, 0.9, k1), 0.84, k2)); } EPI.skyU.sunC.value.copy(L.sun); EPI.skyU.sunD.value.copy(sd); EPI.skyU.haze.value = L.haze;
+    CINE.scene.background.copy(L.hor); CINE.scene.fog.color.copy(L.hor);
+    EPI.sun.color.copy(L.sun).lerp(new THREE.Color(0xffffff), mix(0.35, 0.18, sstep(100, 130, s))); EPI.sun.intensity = L.li;
+    EPI.hemi.color.copy(L.top).lerp(new THREE.Color(0xffffff), 0.5); EPI.hemi.groundColor.copy(L.hor).multiplyScalar(0.45); EPI.hemi.intensity = 0.8;
+    $('epiCard').style.opacity = 1 - sstep(3.2, 4.6, t);
+    // ---- the runway: the plane taxiing ahead, the ball running to catch it ----
+    const bz = epiZ(t), catchUp = 43 * (1 - sstep(6, 16, t));
+    let pz = bz + EPI.SEAT - catchUp, py = 0, px = 0, pitch = 0, roll = 0, yaw = 0;
+    const alt = s > 0 ? epiAlt(s) : 0;
+    const steer = t > 7.5 && t < SA - 2;
+    if (steer) EPI.bx += (clamp(-9.5 + I.tx * 4, -13, -8.2) - EPI.bx) * (1 - Math.exp(-dt * 4));
+    if (EPI.jumpT == null && ((EPI.tap && t > 16.4) || t > SA - 1.3)) { EPI.jumpT = Math.min(t, SA - 1.3); sfx.jump(); I.tx = 0; I.ty = 0; }
+    EPI.tap = false;
+    $('epiTip').classList.toggle('show', (t > 8 && t < 12.5) || (EPI.jumpT == null && t > 16.4) || (s > 5 && s < 11));
+    $('epiTip').textContent = t < 13 ? 'Catch the plane! ⬅️ ➡️' : t < SA ? 'Tap to jump! ✈️' : 'Drag to fly ✨';
+    // ---- the flight ----
+    if (s > 0) {
+      const free = sstep(4, 7, s) * (1 - sstep(178, 180, s));
+      // the stick asks for a sideways and a climbing speed; the plane has weight, so it answers slowly and, let go, it carries on that way and eases back level
+      const wall = (v, lo, hi) => v < lo ? (lo - v) * 1.2 : v > hi ? (hi - v) * 1.2 : 0;
+      let vxT = I.tx * 15 * free + wall(EPI.px, -26, 26), vyT = I.ty * 6.5 * free + wall(EPI.py, -Math.min(alt * 0.7, 30), 13);
+      if (free < 1) { vxT -= EPI.px * 0.35 * (1 - free); vyT -= EPI.py * 0.35 * (1 - free); }   // the ending: back to the middle, softly
+      EPI.vx += (vxT - EPI.vx) * (1 - Math.exp(-dt * (I.tx ? 0.95 : 0.6))); EPI.vy += (vyT - EPI.vy) * (1 - Math.exp(-dt * (I.ty ? 1.0 : 0.65)));
+      EPI.px += EPI.vx * dt; EPI.py = Math.max(-alt * 0.8, EPI.py + EPI.vy * dt);
+      px = EPI.px; py = alt + EPI.py;
+      // bank into the turn and nose up into the climb, then settle back slowly
+      const kr = 1 - Math.exp(-dt * 1.4);
+      const rollT = -EPI.vx * 0.04 - (vxT - EPI.vx) * 0.012, pitT = EPI.vy * 0.045 + (vyT - EPI.vy) * 0.01;
+      // the stick moves the surfaces first: right aileron up for a right bank, the elevator up to climb; they ease back as the plane settles into it
+      const ka = 1 - Math.exp(-dt * 5), ail = clamp(-(EPI.roll * 0.35 + (rollT - EPI.roll) * 1.6), -0.32, 0.32), el = clamp((pitT - EPI.pit) * 2.2 + EPI.pit * 0.6, -0.3, 0.3);
+      EPI.cs.uAil.value += (ail * free - EPI.cs.uAil.value) * ka; EPI.cs.uElev.value += (el * free - EPI.cs.uElev.value) * ka;
+      // the wings carry the weight: bowed up a touch in level flight, more when pulling hard, with a faint shiver
+      const load = Math.min(1, Math.hypot(vxT - EPI.vx, vyT - EPI.vy) / 10 + Math.abs(EPI.roll) * 0.8);
+      // a springy wing: it bows with the load and bounces back past it, settling over a second or so
+      const fT = 0.15 + load * 0.55; EPI.fv = (EPI.fv || 0) + ((fT - EPI.flex) * 55 - EPI.fv * 3.2) * dt; EPI.flex += EPI.fv * dt;
+      const shiver = Math.sin(t * 11) * 0.6 + Math.sin(t * 17.3 + 1) * 0.3 + Math.sin(t * 5.1 + 2) * 0.5;   // the air is never quite still
+      EPI.cs.uFlex.value = (EPI.flex + shiver * (0.03 + load * 0.06)) * sstep(0, 2, s);
+      EPI.roll += (rollT - EPI.roll) * kr; EPI.pit += (pitT - EPI.pit) * kr;
+      const climb = (epiAlt(s + 0.5) - epiAlt(s - 0.5)) / 40;
+      pitch = mix(0, 0.16, sstep(0.4, 1.6, s)) * (1 - sstep(4, 12, s)) + climb * 0.9 + EPI.pit; roll = EPI.roll + Math.sin(t * 0.7) * 0.03 * sstep(2, 6, s); yaw = -EPI.vx * 0.012;
+      if (s > 180) { const k = s - 180; py += k * k * 0.018 + k * 0.4; pitch = 0.04 + 0.02 * sstep(0, 6, k); roll = Math.sin(k * 0.5) * 0.05 * (1 - sstep(10, 20, k)); }
+    }
+    const lift = sstep(0.3, 2, s);
+    P.position.set(px, 1.95 + py + Math.sin(t * 9) * 0.015 * (1 - lift) * (t > 4 ? 1 : 0), pz);
+    P.rotation.set(pitch, yaw, roll);
+    const spin = t < 4 ? 0 : t < SA ? 0.6 : 1;
+    EPI.pm.userData.prop.rotation.x += dt * (spin < 1 ? 26 : 60);
+    EPI.pm.userData.disc.material.opacity = 0.18 * spin;
+    epiEngine(t > 3.2 && t < EPI.LEN - 1.5, t < SA ? 0.35 + 0.3 * sstep(10, 18, t) : mix(1, 0.7, sstep(4, 10, s)) * (s > 180 ? Math.max(0, 1 - (s - 180) / 15) : 1) * (s > 0 ? 0.55 : 1));
+    // ---- the ball: running, the leap, riding on top of the wing ----
+    P.updateMatrixWorld(true);
+    const seat = new THREE.Vector3(0, -0.06, -EPI.SEAT - 0.08).applyMatrix4(P.matrixWorld);   // the pilot's seat, in the cabin
+    let hp;
+    if (EPI.jumpT == null || t < EPI.jumpT) {
+      hp = new THREE.Vector3(EPI.bx, 1 + Math.abs(Math.sin(t * 7.5)) * 0.05 * sstep(5, 6, t), bz);
+      H.rotation.set(0, Math.PI, 0);
+    } else {
+      const k = clamp((t - EPI.jumpT) / 1.1, 0, 1), from = new THREE.Vector3(EPI.bx0 == null ? (EPI.bx0 = EPI.bx) : EPI.bx0, 1, epiZ(EPI.jumpT));
+      from.z = epiZ(t) ; hp = from.lerp(seat, sstep(0, 1, k)); hp.y += Math.sin(Math.PI * k) * 4.5;
+      H.scale.setScalar(mix(1, 0.58, sstep(0.45, 1, k)));
+      if (k >= 1) hp = seat;
+      H.rotation.set(P.rotation.x * k, Math.PI + P.rotation.y * k, P.rotation.z * k); H.rotation.order = 'YXZ';
+    }
+    if (EPI.jumpT == null) { EPI.bx0 = null; H.scale.setScalar(1); }
+    H.position.copy(hp);
+    const onPlane = EPI.jumpT != null && t > EPI.jumpT + 1.1;
+    u.body.rotation.x = onPlane ? 0 : -0.08;
+    u.hands.forEach((h, k) => { const sd = k ? 1 : -1; h.userData.kind = onPlane ? 'hold' : 'rest'; h.position.set(sd * (onPlane ? 0.55 : 1.25), onPlane ? -0.15 : -0.2 + (t > 5 && !onPlane ? Math.sin(t * 7.5 + k * Math.PI) * 0.18 : 0), onPlane ? 1.05 : 0.15 + (t > 5 && !onPlane ? Math.cos(t * 7.5 + k * Math.PI) * 0.3 : 0)); h.userData.curlT = onPlane ? 0.85 : 0.5; });
+    const glad = sstep(136, 140, t) * (1 - sstep(205, 212, t));
+    cinePose(H, { open: t < 6 ? 0.72 : EPI.jumpT != null && t < EPI.jumpT + 1.2 ? 1.12 : 0.92 + glad * 0.1, brow: t < 6 ? 0.35 : 0.12 - glad * 0.1, smile: t < 6 ? 0 : 0.2 + glad * 0.55 + sstep(SA + 2, SA + 6, t) * 0.15, look: t < 4.5 ? [0.3, 0.1] : [0, 0.05] });
+    // ---- her lights and rings: shown when near, gathered when touched ----
+    let mi = 0, ri = 0;
+    if (s > 0 && s < 180) for (const it of EPI.items) {
+      if (it.s < s - 1 || it.s > s + 5) continue;
+      const wp = new THREE.Vector3(it.x, 1.95 + 1.79 + epiAlt(it.s) + it.y, epiZ(it.s + SA));
+      if (!it.got && Math.abs(it.s - s) < 0.25) {
+        const d = wp.distanceTo(seat);
+        if (d < (it.ring ? 7 : 4.2)) { it.got = true; EPI.got += it.ring ? 5 : 1; epiChime(it.ring); $('epiHud').textContent = `✨ ${EPI.got}`; }
+      }
+      if (it.got) continue;
+      if (it.ring && ri < EPI.rings.length) { const r = EPI.rings[ri++]; r.m.visible = true; r.m.position.copy(wp); r.m.rotation.z = t * 0.6; r.m.material.opacity = 0.9 * sstep(5, 3.5, it.s - s); }
+      else if (!it.ring && mi < EPI.motes.length) { const m = EPI.motes[mi++]; m.s.visible = true; m.s.position.copy(wp); const f = 1 + Math.sin(t * 6 + it.s * 3) * 0.12; m.s.scale.setScalar(2.4 * f); m.r.scale.setScalar(1.9); m.r.material.rotation = t * 0.8 + it.s; m.s.material.opacity = sstep(5, 3.8, it.s - s); }
+    }
+    for (; mi < EPI.motes.length; mi++) EPI.motes[mi].s.visible = false;
+    for (; ri < EPI.rings.length; ri++) EPI.rings[ri].m.visible = false;
+    // ---- the camera ----
+    let cp, cl;
+    if (t < 7.5) {   // the aged face, close, then pulling back as he starts to run
+      const k = sstep(4.6, 7.5, t);
+      cp = mix3([hp.x + 1.2, 1.25, hp.z - 4.2], [hp.x - 3.5, 3.2, hp.z + 9], k); cl = mix3([hp.x, 1.05, hp.z], [hp.x + 3, 1.6, hp.z - 10], k);
+    } else if (s < 0) { cp = [hp.x - 3.5, 3.2, hp.z + 9]; cl = [hp.x + 3, 1.6, hp.z - 10]; }
+    else if (s < 6) {   // lift-off: from beside the runway, swinging round behind as it climbs
+      const k = sstep(0, 6, s), side = [P.position.x - 22, 3 + P.position.y * 0.5, P.position.z + 6], back = [P.position.x, P.position.y + 4.2, P.position.z + 17];
+      cp = mix3(mix3([hp.x - 3.5, 3.2, hp.z + 9], side, sstep(0, 1.6, s)), back, sstep(2, 6, s)); cl = [P.position.x, P.position.y + 1.2, P.position.z - 6 * k];
+    } else if (s < 180) {   // behind the plane, leaning into the turns
+      cp = [P.position.x * 0.85, P.position.y + 4.2 - EPI.vy * 0.15, P.position.z + 17]; cl = [P.position.x, P.position.y + 1, P.position.z - 12];
+    } else {   // the camera stops; the plane flies on into the sunset
+      if (!EPI.free) EPI.free = { p: EPI.camP.slice() };
+      cp = EPI.free.p; cl = [P.position.x, P.position.y + 1.5, P.position.z];
+    }
+    if (!EPI.camP || CINE.snap) EPI.camP = cp.slice();
+    if (s < 180) { const k = 1 - Math.exp(-dt * (s > 6 ? 3.5 : 6)); EPI.camP = EPI.camP.map((v, i) => v + (cp[i] - v) * k); } else EPI.camP = cp.slice();
+    CINE.camAt = { p: EPI.camP, l: cl };
+    // the world around: the ground and clouds travel with the camera; the airfield stays behind
+    const c = EPI.camP;
+    EPI.ground.position.set(c[0], -0.1, c[2]); EPI.ground.material.map.offset.set(c[0] / EPI.tileW, -c[2] / EPI.tileH);
+    for (const d of [EPI.deck, EPI.deck2]) { d.position.x = c[0]; d.position.z = c[2]; d.material.map.offset.set(c[0] / 600 + t * 0.002, -c[2] / 600); }
+    const above = c[1] > 262;
+    // from below a bright, broken ceiling; from above a sea of cloud lit by the low sun
+    EPI.deck.material.opacity = above ? 1 : 0.7; EPI.deck2.material.opacity = above ? 1 : 0.55;
+    EPI.deck.material.color.copy(above ? L.sun : L.hor).lerp(new THREE.Color(0xffffff), above ? 0.55 : 0.6);
+    EPI.deck2.material.color.copy(EPI.deck.material.color);
+    EPI.field.visible = c[1] < 400 && c[2] > -1700;
+    EPI.sky.position.set(c[0], c[1], c[2]);
+    EPI.sun.position.set(c[0] + sd.x * 300, sd.y * 300 + c[1], c[2] + sd.z * 300); EPI.sun.target.position.set(c[0], c[1], c[2]);
+    // the glint: the low sun mirrored off the wing into the eye, only when the bank and the angle line up
+    if (EPI.glint) {
+      const q = P.getWorldQuaternion(new THREE.Quaternion()), cam = new THREE.Vector3(c[0], c[1], c[2]), on = sstep(2, 8, s) * (1 - sstep(196, 210, s));
+      EPI.glint.forEach((sp, i) => {
+        const wp = sp.getWorldPosition(new THREE.Vector3()), v = cam.clone().sub(wp).normalize();
+        let g = 0;
+        for (const nx of i < 2 ? [0] : [-0.5, 0, 0.5]) {
+          const n = new THREE.Vector3(nx, 1, 0).normalize().applyQuaternion(q), r = sd.clone().negate().reflect(n);
+          g = Math.max(g, Math.max(0, r.dot(v)));
+        }
+        g = Math.pow(g, 400) * on;   // a narrow window: it flashes only as the bank sweeps through it
+        sp.material.opacity = Math.min(0.9, g); sp.scale.setScalar(1.2 + g * 4.5); sp.visible = g > 0.01;
+      });
+    }
+    const lit = new THREE.Color(0xffffff).lerp(L.sun, 0.35), shade = new THREE.Color(0x9aa6b8).lerp(L.hor, 0.4);
+    for (const cl2 of EPI.clouds) {
+      // spread ahead of the camera; low and broken early on, tall around the deck later, a few above it at the end
+      if (cl2.z === 0 || cl2.z > c[2] + 60) {
+        const band = s < 60 ? [150, 230] : s < 135 ? [200, 300] : [270, 330];
+        cl2.size = rand(28, 70); cl2.g.position.set(c[0] + rand(-420, 420), rand(band[0], band[1]), c[2] - rand(cl2.z === 0 ? 60 : 900, 1500));
+        if (t < SA) cl2.g.position.y = rand(140, 240);
+        cl2.z = cl2.g.position.z;
+        cl2.parts.forEach(q => { q.sp.position.set(q.x * cl2.size, q.y * cl2.size * 0.6, q.z * cl2.size); q.sp.scale.setScalar(q.s * cl2.size * 1.2); });
+      }
+      cl2.g.position.z = cl2.z;
+      cl2.parts.forEach(q => q.sp.material.color.copy(shade).lerp(lit, clamp(0.5 + q.y, 0, 1)));
+    }
+    // breaking through the clouds: a white-out as the deck goes by
+    $('epiWhite').style.opacity = Math.max(0, 1 - Math.abs(c[1] - 256) / 14) * 0.85;
+    // ---- the end: her light comes to fly with him; the line; the credits; dark ----
+    const Sp = CINE.spark;
+    Sp.visible = s > 186;
+    if (Sp.visible) {
+      const k = sstep(186, 195, s), far = new THREE.Vector3(c[0] - 6, c[1] - 3, c[2] - 8);
+      const by = P.position.clone().add(new THREE.Vector3(-4, 3, 0));
+      Sp.position.copy(far.lerp(by, k)); Sp.rotation.y = t * 1.5; Sp.scale.setScalar(mix(0.6, 1.6, k));
+      Sp.userData.light.distance = 12;
+    }
+    $('cineEnd').classList.toggle('show', s > 193 && s < 219);
+    $('epiCred').classList.toggle('show', s > 204 && s < 220);
+    if (s > 199 && EPI.got) $('epiCred').firstChild.textContent = `You gathered ${EPI.got} of her lights.`;
+    $('cineFade').style.opacity = sstep(EPI.LEN - 5, EPI.LEN - 1.5, t);
+  }
+};
+const SCENES = { start: CINE_START, race: CINE_RACE, follow: CINE_FOLLOW, shadow: CINE_SHADOW, epilogue: CINE_EPILOGUE };
 async function cineLoadSong(id) {
   if (CINE.songs[id] || window.__dtClock) return;
   try {
@@ -3590,7 +4054,14 @@ async function cineLoadVoice(id) {
 async function cinePlay(name, done) {
   sparkHush();
   cineInit();
-  const sc = SCENES[name];
+  if (CINE.sc && CINE.sc.end) CINE.sc.end();
+  const sc = SCENES[name], epi = name === 'epilogue';
+  // the epilogue is daytime and wide open: no stars, a far horizon
+  CINE.hemi.visible = CINE.moon.visible = CINE.stars.visible = CINE.star.visible = CINE.dust.visible = !epi;
+  for (const n of CINE.nebs || []) n.visible = !epi;
+  CINE.scene.fog.near = epi ? 380 : 18; CINE.scene.fog.far = epi ? 2600 : 70;
+  CINE.cam.far = epi ? 5200 : 300; CINE.cam.near = epi ? 0.3 : 0.1;
+  if (epi) { EPI.ready = false; $('epiCard').style.opacity = 1; }
   CINE.name = name; CINE.sc = sc; CINE.snap = true; CINE.done = done; CINE.t = 0; CINE.said = null; CINE.on = true;
   musicStop(); runMusicStop();
   $('cine').classList.remove('hidden'); $('cineEnd').classList.remove('show'); $('cineChoice').classList.remove('show'); $('cineGlow').style.opacity = 0; $('cineEnd').innerHTML = sc.title || ''; $('cineEnd').classList.toggle('lesson', !!sc.lesson);
@@ -3599,14 +4070,19 @@ async function cinePlay(name, done) {
   CINE.hero.userData.body.scale.set(1, 1, 1); CINE.hero.userData.aura.material.opacity = 0; CINE.hero.userData.auraL.intensity = 0; CINE.camAt = null; CINE.gateGlow.material.opacity = 0; CINE.gate.visible = true; CINE.spark.userData.light.distance = 6; CINE.spark.scale.setScalar(1); CINE.spark.visible = true; CINE.shadow.visible = true; $('cineFade').style.opacity = 0;
   for (const id of ['hud', 'powers', 'lvbar', 'bossBar', 'menu', 'over', 'stDone', 'story']) $(id).classList.add('hidden');
   $('msg').classList.remove('show');
+  if (epi && !window.EPI_PLANE) try { await loadScript('epi_plane.js'); } catch (e) {}
+  if (epi && !window.EPI_SKY_DAY) try { await loadScript('epi_sky.js'); } catch (e) {}
+  if (epi && !window.EPI_GROUND) try { await loadScript('epi_ground.js'); } catch (e) {}
   if (sc.song) await cineLoadSong(sc.song);
+  if (sc.begin) sc.begin();
   const a = ac(), buf = CINE.songs[sc.song];
-  await cineLoadVoice(name);
+  if (sc.voice !== false) await cineLoadVoice(name);
   const vo = CINE.voices && CINE.voices[name];
   CINE.vsrc = null;
   if (a && buf) {
     const g = a.createGain(), vol = muted ? 0 : 0.9; g.gain.value = vol; g.connect(a.destination);
-    const s = a.createBufferSource(); s.buffer = buf; s.connect(g); CINE.t0 = a.currentTime + 0.05; s.start(CINE.t0); CINE.src = s;
+    if (sc.fadeIn) { const t0 = a.currentTime + 0.05; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * 0.25 + 0.0001, t0 + sc.fadeIn * 0.5); g.gain.linearRampToValueAtTime(vol, t0 + sc.fadeIn); }   // the music comes up softly
+    const s = a.createBufferSource(); s.buffer = buf; s.connect(g); CINE.t0 = a.currentTime + 0.05; s.start(CINE.t0 + (sc.songAt || 0)); CINE.src = s;
     if (vo) {   // the voices, with the music dipping softly under each line
       const vg = a.createGain(); vg.gain.value = muted ? 0 : 1; vg.connect(a.destination);
       const v = a.createBufferSource(); v.buffer = vo.buf; v.connect(vg); v.start(CINE.t0); CINE.vsrc = v;
@@ -3620,6 +4096,7 @@ function cineStop() {
   CINE.on = false; if (CINE.src) { try { CINE.src.stop(); } catch (e) {} CINE.src = null; }
   if (CINE.vsrc) { try { CINE.vsrc.stop(); } catch (e) {} CINE.vsrc = null; }
   for (const b of CINE.bits) CINE.scene.remove(b.s); CINE.bits = [];
+  if (CINE.sc && CINE.sc.end) CINE.sc.end();
   $('cine').classList.add('hidden'); cineSay('', '');
   const d = CINE.done; CINE.done = null; if (d) d();
 }
@@ -3644,7 +4121,8 @@ function cineStep(dt) {
   cineArms(CINE.hero); cineArms(CINE.shadow); cineLids(CINE.hero); cineLids(CINE.shadow);
   const H = CINE.hero, f = new THREE.Vector3(Math.sin(H.rotation.y), 0, Math.cos(H.rotation.y));
   if (CINE.snap || !CINE.prevH) { CINE.prevH = H.position.clone(); CINE.roll = 0; }
-  CINE.roll += H.position.clone().sub(CINE.prevH).dot(f); CINE.prevH.copy(H.position);
+  if (!sc.rolling || sc.rolling(CINE.t)) CINE.roll += H.position.clone().sub(CINE.prevH).dot(f);   // (a scene can say when the ball is not rolling)
+  CINE.prevH.copy(H.position);
   H.userData.shell.rotation.x = CINE.roll;
   CINE.snap = false;
   const c = sc.cam ? cinePath(sc.cam, CINE.t) : CINE.camAt, cam = CINE.cam;
@@ -4299,16 +4777,28 @@ function render() {
   camera.position.copy(camPos);
   let look = b.fall ? ballGroup.position.clone() : Wp(camX * 0.5 + b.x * 0.25, 0.2 + cam.jolt * 0.6 + S.camLift * 0.7, b.z + 9);
   if (S.world === 'drop' && S.launched) {
-    // in the air: ride along just above and behind the ball, looking down toward where it will land
-    const by = ballGroup.position.y, gy = Wp(0, 0, S.landZ).y, k = clamp((by - gy) / 12, 0, 1);
-    camera.position.y = by + cam.h + 2.5 * k + cam.jolt;
-    look.y = by + (gy - by) * 0.35 * k + 0.2;
+    // in the air the camera keeps the very view it had on the road: same height over the ball, same angle, just riding along
+    // it does not rise with the hop off the ramp: it holds its height until the ball comes back down past it, then falls with it
+    if (S.camTop == null) S.camTop = ballGroup.position.y - R;
+    const by = Math.min(ballGroup.position.y - R, S.camTop);
+    camera.position.y = by + cam.h + cam.jolt;
+    look.y = by + 0.2 + cam.jolt * 0.6;
   }
   if (rhythm) {
-    const want = b.fall ? 0 : b.y * 0.8 + 0.7;
+    const want = 0;   // steady: the camera does not bounce with each hop
     S.hopCam = (S.hopCam || 0) + (want - (S.hopCam || 0)) * (1 - Math.exp(-(S.dt || 0.016) * 9));
     camera.position.y += S.hopCam; look.y += S.hopCam * 0.55;
   }
+  // through the leap and the first moments among the tiles the camera glides, never jumping from one view to the next
+  const glide = (S.world === 'drop' && S.launched) || (rhythm && time - (S.rhythmT || -9) < 1.6);
+  if (!S.camP) { S.camP = new THREE.Vector3(); S.camL = new THREE.Vector3(); }
+  // (smoothed relative to the ball, so it never trails behind while the ball falls)
+  const bp = ballGroup.position, rp = camera.position.clone().sub(bp), rl = look.clone().sub(bp);
+  if (glide) {
+    const k = 1 - Math.exp(-(S.dt || 0.016) * 4.5);
+    S.camP.lerp(rp, k); S.camL.lerp(rl, k);
+    camera.position.copy(bp).add(S.camP); look = bp.clone().add(S.camL);
+  } else { S.camP.copy(rp); S.camL.copy(rl); }
   camera.up.set(Math.sin(cam.roll), Math.cos(cam.roll), 0);
   camera.lookAt(look);
   starGroup.position.copy(camera.position);
@@ -4511,20 +5001,26 @@ function worldStep(dt) {
     if (!S.launched && b.z >= S.edgeZ) {
       // off the ramp and down: a long arc onto the Rhythm World's first tile, which is laid out (with
       // the rest of the tiles) right away, far below, so the ball is seen falling all the way to it
-      S.launched = time; b.air = true; b.vy = DROP_VY; S.fy = b.y = Math.max(b.y, 0.2); S.flyV = Math.min(b.speed, 28);
+      S.launched = time; S.camTop = null; b.air = true; b.vy = DROP_VY; S.fy = b.y = Math.max(b.y, 0.2); S.flyV = Math.min(b.speed, 28);
       const t = (DROP_VY + Math.sqrt(DROP_VY * DROP_VY + 2 * DROP_G * (DROP_D + S.fy))) / DROP_G;   // time to fall DROP_D below the edge
       S.landZ = b.z + S.flyV * t;
+      // the flight runs on the song's own clock when there is one, so the touchdown lands exactly where the tiles start
+      Object.assign(S, { flyT: t, flyEl: 0, launchZ: b.z, launchY: S.fy, launchC: RMpos() });
       S.dips.push({ z0: S.edgeZ + 8, z1: S.landZ - 6, d: DROP_D });
       const w = curW();   // one song all through: the tiles go on from where it will be at touchdown
       buildHop(S.landZ, w && w.oneSong ? (RMpos() != null ? RMpos() : clamp(b.z / w.len, 0, 1) * w.runSpan) + t : 0);
       sfx.boost(); buzz([40, 40, 120]); cam.joltV -= 0.6;
     }
     if (S.launched) {
-      b.z = Math.min(b.z, S.landZ);
-      b.vy -= DROP_G * dt; S.fy = Math.max(-DROP_D, S.fy + b.vy * dt);
+      const c = S.launchC != null ? RMpos() : null;
+      // smooth frame time, nudged (never more than half a frame) toward the song so the two meet at touchdown
+      const el = Math.min(S.flyT, S.flyEl + dt + (c != null ? clamp(c - S.launchC - S.flyEl - dt, -dt * 0.5, dt * 0.5) : 0)); S.flyEl = el;
+      b.z = S.launchZ + S.flyV * el;
+      b.vy = DROP_VY - DROP_G * el; S.fy = Math.max(-DROP_D, S.launchY + DROP_VY * el - DROP_G * el * el / 2);
       b.y = S.fy + dips(b.z) - dips(S.edgeZ);   // height above the (lowered) ground below
       b.x += (0 - b.x) * Math.min(1, dt * 1.2);   // drift over the landing tile
-      if (b.z >= S.landZ) {   // touchdown
+      if (el >= S.flyT) {   // touchdown
+        b.z = S.landZ;
         b.y = 0; S.shake = 0.25; cam.joltV -= 0.9; buzz([60, 30, 30]); sfx.power();
         burst(0, 0.1, b.z, [RHYTHM_THEME.rail, 0xffffff], 22, 3);
         enterRhythm();
@@ -4537,7 +5033,7 @@ function worldStep(dt) {
 }
 function enterRhythm() {
   const b = ball, w = curW();
-  S.world = 'rhythm';
+  S.world = 'rhythm'; S.rhythmT = time;
   // power-ups do nothing among the tiles, so they end here rather than sit frozen on screen
   Object.assign(b, { x: 0, y: 0, vy: 0, fall: false, air: true, hole: null, shield: 0, magnet: 0, slow: 0, double: 0, five: 0, rocket: 0, giant: 0, cube: 0 });
   S.camLift = 0;
