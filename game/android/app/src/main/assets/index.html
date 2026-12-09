@@ -804,7 +804,7 @@ function start(mighty, fresh, wid) {
   else if (typeof mighty === 'boolean') S.startZ = w ? (w.oneSong ? 0 : (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len) : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
   applyTheme(S.wid || 'classic');
   ac(); reset();
-  if (res) { S.gemsGot = res.got; S.gemsAll = res.before; S.continues = res.cont; S.levelZ = 0; S.resumed = res.z; S.gemBase = res.before; } else S.resumed = S.gemBase = 0;
+  if (res) { S.gemsGot = res.got; S.gemsAll = res.before; S.continues = res.cont + (res.died ? 1 : 0); S.levelZ = 0; S.resumed = res.z; S.gemBase = res.before; } else S.resumed = S.gemBase = 0;
   S.resSaveZ = S.startZ;
   S.phase = 'play';
   for (const id of ['menu', 'over']) $(id).classList.add('hidden');
@@ -1047,7 +1047,8 @@ function revive() {
 }
 function end(fell) {
   if (S.phase !== 'play') return;
-  if (S.story && !S.story.boss) save('rb_stResume', '');   // a lost run starts the stage over
+  // a lost run keeps the last checkpoint (it only costs the third star), so the stage never has to start over
+  if (S.story && !S.story.boss) { const r = loadJSON('rb_stResume', null); if (r && r.i === S.story.idx) { r.died = 1; save('rb_stResume', JSON.stringify(r)); } }
   S.phase = 'ending'; S.endT = fell ? 1.6 : 0.9; S.endFell = fell;
   sparkEvent(fell ? 'fall' : 'crash', 2);
   musicStop(true); runMusicStop(true);
@@ -1123,7 +1124,7 @@ $('modesClose').onclick = () => $('modes').classList.add('hidden');
 $('modes').onclick = e => { if (e.target.id === 'modes') $('modes').classList.add('hidden'); };
 $('playTime').onclick = () => { $('modes').classList.add('hidden'); S.timed = true; start(false, true); };
 $('playTurkey').onclick = () => { $('modes').classList.add('hidden'); S.timed = false; start(false, false, 'turkey'); };
-$('again').onclick = () => start();
+$('again').onclick = () => { if (S.story && stageSaved(S.story.idx)) { $('over').classList.add('hidden'); playStage(S.story.idx); } else start(); };
 $('home').onclick = goMenu;
 $('cont').onclick = revive;
 $('mute').onclick = () => { muted = !muted; save('rb_mute', muted ? '1' : '0'); if (M.gain) M.gain.gain.value = muted ? 0 : 0.7; if (RM.gain) RM.gain.gain.value = muted ? 0 : 0.75; hud(); };
@@ -2271,7 +2272,7 @@ $('openStory').onclick = () => {
   $('sparkAsk').classList.remove('hidden');
 };
 for (const id of ['askSame', 'askOther']) $(id).onclick = () => { const m = $(id).dataset.m; save('rb_spark', m); S.sparkMode = m; $('sparkAsk').classList.add('hidden'); storyGo(); };
-$('resClose').onclick = () => $('stResume').classList.add('hidden');
+$('resClose').onclick = () => { $('stResume').classList.add('hidden'); if (S.phase === 'over') $('over').classList.remove('hidden'); };
 $('askClose').onclick = () => $('sparkAsk').classList.add('hidden');   // the intro only the first time; after that, straight to your next stage
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
