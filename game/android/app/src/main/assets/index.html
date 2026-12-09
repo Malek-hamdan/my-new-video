@@ -747,7 +747,8 @@ const rampUp = z => { const w = curW(); return w ? clamp((z - w.len) * W_RAMP, 0
 function runSpeed(z) {
   const w = curW();
   if (S.custom) return [15, 23, 32][S.custom.sp] || 23;
-  if (S.story) return Math.min(w.cap, speedAt(z) * w.mul + HARD_SPEED * w.hard);
+  // the story never slows back down: each stage starts just under the speed the one before ended on, and climbs from there
+  if (S.story) { const g = S.story, base = g.idx ? STAGES[g.idx - 1].w.cap - 3 : 14; return Math.min(w.cap, Math.max(speedAt(z) * w.mul + HARD_SPEED * w.hard, base + z * 0.03)); }
   if (w) return Math.min(w.cap, speedAt(z) * w.mul + HARD_SPEED * w.hard) + rampUp(z);
   return speedAt(z) + HARD_SPEED * S.hard + TURBO_SPEED * (z >= TURBO_AT ? 1 : 0) + rampUp(z);
 }
@@ -2229,7 +2230,7 @@ const CHAPTERS = [
 const STAGES = CHAPTERS.flatMap((ch, c) => Array.from({ length: 6 }, (_, k) => {
   const idx = c * 6 + k, base = ch.wid ? WORLDS[ch.wid] : {}, boss = k === 5;
   const w = Object.assign({}, base, { n: ch.n, icon: ch.icon, levels: 1, runSong: null, oneSong: false,
-    len: boss ? 1e6 : 650 + k * 90 + c * 40, mul: (1 + idx * 0.025) * (boss && c === CHAPTERS.length - 1 ? 1.28 : 1), cap: (30 + idx * 1.1) * (boss && c === CHAPTERS.length - 1 ? 1.22 : 1), hard: Math.min(0.9, 0.04 + idx * 0.03), calm: boss });
+    len: boss ? 1e6 : 650 + k * 90 + c * 40, mul: (1 + idx * 0.025) * (boss && c === CHAPTERS.length - 1 ? 1.28 : 1), cap: (31 + idx * 1.25) * (boss && c === CHAPTERS.length - 1 ? 1.22 : 1), hard: Math.min(0.92, 0.08 + idx * 0.032), calm: boss });
   return { idx, c, k, boss, w, label: `${ch.icon} ${c + 1}-${k + 1}` };
 }));
 (() => { if (load('rb_storyV') === '2') return; const a = loadJSON('rb_story', []); if (a.length > 18) { const n = a.slice(0, 18).concat(Array(6).fill(0), a.slice(18)); save('rb_story', JSON.stringify(n)); } save('rb_storyV', '2'); })();
