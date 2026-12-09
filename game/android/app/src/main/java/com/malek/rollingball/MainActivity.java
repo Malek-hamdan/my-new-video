@@ -1,6 +1,7 @@
 package com.malek.rollingball;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Display;
@@ -9,6 +10,7 @@ import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -30,6 +32,9 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setGeolocationEnabled(false);
         s.setSupportZoom(false);
+        // progress is written straight to disk here: the WebView's own storage can lose the last few seconds
+        // of saves when the app is swiped away, which sent players back a level or a stage
+        web.addJavascriptInterface(new Store(getSharedPreferences("rb_save", MODE_PRIVATE)), "RBStore");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -46,6 +51,13 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         hideSystemBars();
         preferHighRefresh();
+    }
+
+    static class Store {
+        private final SharedPreferences p;
+        Store(SharedPreferences p) { this.p = p; }
+        @JavascriptInterface public String get(String k) { return p.getString(k, null); }
+        @JavascriptInterface public void set(String k, String v) { p.edit().putString(k, v).commit(); }
     }
 
     // ask for the screen's fastest refresh rate (90 / 120 Hz phones otherwise often run apps at 60)
