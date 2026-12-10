@@ -808,6 +808,7 @@ function start(mighty, fresh, wid) {
   else if (typeof mighty === 'boolean') S.startZ = w ? (w.oneSong ? 0 : (clamp(+load('rb_wlv_' + S.wid) || 1, 1, w.levels + 1) - 1) * w.len) : S.mighty || fresh ? 0 : (S.savedLevel - 1) * LEVEL_LEN;
   applyTheme(S.wid || 'classic');
   ac(); reset();
+  S.resOwn = !!res || !(S.story && stageSaved(S.story.idx));
   if (res) { S.gemsGot = res.got; S.gemsAll = res.before; S.continues = res.cont + (res.died ? 1 : 0); S.levelZ = 0; S.resumed = res.z; S.gemBase = res.before; } else S.resumed = S.gemBase = 0;
   S.resSaveZ = S.startZ;
   S.phase = 'play';
@@ -1052,7 +1053,7 @@ function revive() {
 function end(fell) {
   if (S.phase !== 'play') return;
   // a lost run keeps the last checkpoint (it only costs the third star), so the stage never has to start over
-  if (S.story && !S.story.boss) { const r = loadJSON('rb_stResume', null); if (r && r.i === S.story.idx) { r.died = 1; save('rb_stResume', JSON.stringify(r)); } }
+  if (S.story && !S.story.boss) { const r = stageSaved(S.story.idx); if (r) { r.died = 1; resPut(S.story.idx, r); } }
   S.phase = 'ending'; S.endT = fell ? 1.6 : 0.9; S.endFell = fell;
   sparkEvent(fell ? 'fall' : 'crash', 2);
   S.deadRM = RMpos();   // where the song was, so a second chance carries on from there instead of starting it over
@@ -2262,14 +2263,14 @@ function playStage(i, ask = true) {
     $('resTitle').textContent = `${ch.icon} Stage ${g.c + 1}-${g.k + 1}`;
     $('resInfo').textContent = `From ${r.z} m of ${g.w.len} m · ${Math.round(r.z / g.w.len * 100)}%`;
     $('resGo').onclick = () => { $('stResume').classList.add('hidden'); S.resumeNext = r; playStage(i, false); };
-    $('resNew').onclick = () => { $('stResume').classList.add('hidden'); save('rb_stResume', ''); playStage(i, false); };
+    $('resNew').onclick = () => { $('stResume').classList.add('hidden'); resPut(i, null); playStage(i, false); };
     $('stResume').classList.remove('hidden'); return;
   }
   S.timed = false; S.storyNext = STAGES[i]; save('rb_stLast', i); start(false, true, STAGES[i].w && CHAPTERS[STAGES[i].c].wid || undefined); }
 // Story: the intro plays at once, and once you choose (race her or follow her) the next stage starts right away
 function storyNextStage() {
-  const st = storyStars(), r = loadJSON('rb_stResume', null);
-  if (r && r.z > 40 && STAGES[r.i] && stageOpen(r.i, st)) return r.i;
+  const st = storyStars(), r = resLatest();
+  if (r && stageOpen(r.i, st)) return r.i;
   const L = load('rb_stLast'), l = L === null || L === '' ? -1 : +L;
   if (l >= 0 && l < STAGES.length && stageOpen(l, st)) return l;
   const next = st.findIndex((v, i) => !v && stageOpen(i, st));
@@ -2281,7 +2282,7 @@ $('openStory').onclick = () => {
   if (!(load('rb_spark') || load('rb_introSeen') || storyStars().some(v => v > 0))) return cinePlay('start', () => { save('rb_introSeen', 1); storyGo(); });
   // you have played before: go on the way you chose, or try the other one
   const m = load('rb_spark') === 'race' ? 'race' : 'follow', o = m === 'race' ? 'follow' : 'race', L = { race: ['🏁', 'Race her'], follow: ['✨', 'Follow her light'] };
-  const r = loadJSON('rb_stResume', null), rs = r && r.z > 40 && STAGES[r.i] && !STAGES[r.i].boss ? r : null, cb = $('askCont');
+  const rs = resLatest(), cb = $('askCont');
   cb.classList.toggle('hidden', !rs);
   if (rs) { const g = STAGES[rs.i]; cb.querySelector('b').textContent = `Continue Stage ${g.c + 1}-${g.k + 1}`; cb.querySelector('small').textContent = `From ${rs.z} m of ${g.w.len} m · ${Math.round(rs.z / g.w.len * 100)}%`;
     cb.onclick = () => { $('sparkAsk').classList.add('hidden'); S.sparkMode = load('rb_spark') || m; S.resumeNext = rs; playStage(rs.i, false); }; }
@@ -2310,11 +2311,27 @@ function storyStep(dt) {
 function stageSave() {
   const b = ball; if (!S.story || S.story.boss || b.dead || b.fall || S.phase === 'ending' || S.phase === 'over') return;
   const row = Math.floor(b.z / ROW); let before = S.gemBase || 0; for (const k in S.gemRow) if (+k < row) before += S.gemRow[k];
-  S.resSaveZ = b.z; save('rb_stResume', JSON.stringify({ i: S.story.idx, z: row * ROW, got: S.gemsGot, before, cont: S.continues }));
+  S.resSaveZ = b.z;
+  const old = stageSaved(S.story.idx); if (!S.resOwn && old && old.z > row * ROW) return;   // a replay from the start never wipes a spot further on
+  S.resOwn = true; resPut(S.story.idx, { z: row * ROW, got: S.gemsGot, before, cont: S.continues });
 }
-const stageSaved = i => { const r = loadJSON('rb_stResume', null); return r && r.i === i && r.z > 40 ? r : null; };
+// every stage keeps its own spot, so playing another stage (or winning one) never loses it
+function resAll() {
+  const o = loadJSON('rb_stRes2', null) || {}, old = loadJSON('rb_stResume', null);
+  if (old && old.i != null && !o[old.i]) o[old.i] = old;   // a spot saved by the version before
+  return o;
+}
+function resPut(i, r) { const o = resAll(); if (r) o[i] = Object.assign(r, { i, t: Date.now() }); else delete o[i]; save('rb_stRes2', JSON.stringify(o)); save('rb_stResume', ''); }
+const stageSaved = i => { const r = resAll()[i]; return r && r.z > 20 && STAGES[i] && !STAGES[i].boss ? r : null; };
+// the spot to offer: the stage you were on last if it has one, else the most recent
+function resLatest() {
+  const o = resAll(), L = load('rb_stLast'), l = L === null || L === '' ? -1 : +L;
+  if (stageSaved(l)) return stageSaved(l);
+  let best = null; for (const k in o) { const r = stageSaved(+k); if (r && (!best || (r.t || 0) > (best.t || 0))) best = r; }
+  return best;
+}
 function stageComplete() {
-  const b = ball; ghostSave(); if (S.story) save('rb_stResume', '');
+  const b = ball; ghostSave(); if (S.story) resPut(S.story.idx, null);
   S.phase = 'done'; musicStop(true); runMusicStop(true); $('msg').classList.remove('show'); $('bossBar').classList.add('hidden');
   sfx.level(); buzz([60, 40, 60, 40, 200]);
   const share = S.gemsAll ? S.gemsGot / S.gemsAll : 1;
