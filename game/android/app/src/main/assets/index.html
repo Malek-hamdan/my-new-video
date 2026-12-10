@@ -3957,11 +3957,16 @@ const CINE_EPILOGUE = {
     if (s > 0) {
       const free = sstep(4, 7, s) * (1 - sstep(178, 180, s));
       // the stick asks for a sideways and a climbing speed; the plane has weight, so it answers slowly and, let go, it carries on that way and eases back level
-      const wall = (v, lo, hi) => v < lo ? (lo - v) * 1.2 : v > hi ? (hi - v) * 1.2 : 0;
-      let vxT = I.tx * 15 * free + wall(EPI.px, -26, 26), vyT = I.ty * 6.5 * free + wall(EPI.py, -Math.min(alt * 0.7, 30), 13);
+      // the edges of the sky cushion the plane: the push toward an edge fades over the last stretch before it,
+      // so it eases to a stop there instead of bumping into a hard line
+      const ease = (v, want, lo, hi, room) => want < 0 ? want * clamp((v - lo) / room, 0, 1) : want * clamp((hi - v) / room, 0, 1);
+      const back = (v, lo, hi) => v < lo ? (lo - v) * 0.8 : v > hi ? (hi - v) * 0.8 : 0;
+      const yLo = -Math.min(alt * 0.7, 40), yHi = 20;
+      let vxT = ease(EPI.px, I.tx * 15 * free, -30, 30, 10) + back(EPI.px, -30, 30), vyT = ease(EPI.py, I.ty * 6.5 * free, yLo, yHi, 8) + back(EPI.py, yLo, yHi);
       if (free < 1) { vxT -= EPI.px * 0.35 * (1 - free); vyT -= EPI.py * 0.35 * (1 - free); }   // the ending: back to the middle, softly
       EPI.vx += (vxT - EPI.vx) * (1 - Math.exp(-dt * (I.tx ? 0.95 : 0.6))); EPI.vy += (vyT - EPI.vy) * (1 - Math.exp(-dt * (I.ty ? 1.0 : 0.65)));
-      EPI.px += EPI.vx * dt; EPI.py = Math.max(-alt * 0.8, EPI.py + EPI.vy * dt);
+      EPI.px += EPI.vx * dt; EPI.py += EPI.vy * dt;
+      if (EPI.py < -alt * 0.85) { EPI.py = -alt * 0.85; EPI.vy = Math.max(EPI.vy, 0); }   // never into the ground (only right after take-off can it get this low)
       px = EPI.px; py = alt + EPI.py;
       // bank into the turn and nose up into the climb, then settle back slowly
       const kr = 1 - Math.exp(-dt * 1.4);
