@@ -1353,29 +1353,25 @@ async function handleGate(req, res, me, url, p) {
     const pick = c => Array.from(load(c)).filter(([, x]) => x.day === day).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => b.ts - a.ts);
     return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass"), trucks: trucks() });
   }
-  if ((sub === "load" || sub === "mass") && req.method === "POST") {
+  if (sub === "load" && req.method === "POST") {
     if (!guard && !admin) return bad(403);
     if (overRate(me.username, "gate", 300)) return bad(429);
     const b = await body(); if (!b) return bad();
     const ts = Date.now(), id = "g" + ts.toString(36) + crypto.randomBytes(3).toString("hex");
-    if (sub === "load") {
-      // the truck is picked from the administrator's list; its owner comes with it
-      // pallets (65 cartons each) and loose cartons; the cartons and the weight are worked out here
-      const code = /^\d{1,6}$/.test(String(b.code || "")) ? String(b.code) : "", batch = code ? gateBatch(code, ts) : "", t = load("gatetrucks").get(String(b.truckId || "")), pallets = wholeNum(norm(b.pallets) === "" ? 0 : b.pallets), loose = wholeNum(norm(b.loose) === "" ? 0 : b.loose);
-      if (!t || !batch || GATE_PRODUCTS.indexOf(b.product) < 0 || pallets === null || loose === null || pallets > 1000 || loose > 100000 || !(pallets + loose)) return bad();
-      const cartons = pallets * GATE_PER_PALLET + loose, kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
-      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, batch, pallets, loose, cartons, kg }, who));
-      gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 Batch " + batch + " \u00B7 " + pallets + (pallets === 1 ? " pallet" : " pallets") + (loose ? " + " + loose + " loose" : "") + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons\n" +
-        kg.toLocaleString("en-US") + " kg \u00B7 " + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
-    } else {
-      const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40);
-      if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null) return bad();
-      const total = Math.round(bags * kg * 100) / 100;
-      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total, batch }, who));
-      gateNotify({ title: "Mass Powder \u2013 " + total.toLocaleString("en-US") + " kg", body: bags + (bags === 1 ? " bag" : " bags") + " \u00D7 " + kg + " kg" + (batch ? " \u00B7 Batch " + batch : "") +
-        "\nby " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
-    }
-    audit(me, sub === "load" ? "gateloads" : "gatemass", id, "add");
+    // the truck is picked from the administrator's list; its owner comes with it.
+    // full pallets (65 cartons each), and part pallets each with its own number of cartons (20+12 is two part pallets);
+    // the cartons and the weight are worked out here
+    const code = /^\d{1,6}$/.test(String(b.code || "")) ? String(b.code) : "", batch = code ? gateBatch(code, ts) : "", t = load("gatetrucks").get(String(b.truckId || ""));
+    const pallets = wholeNum(norm(b.pallets) === "" ? 0 : b.pallets);
+    const parts = Array.isArray(b.parts) ? b.parts.map(wholeNum) : [];
+    if (!t || !batch || GATE_PRODUCTS.indexOf(b.product) < 0 || pallets === null || pallets > 1000 || parts.length > 50 || parts.some(x => !x || x > 10000)) return bad();
+    const loose = parts.reduce((a, x) => a + x, 0);
+    if (!(pallets + loose)) return bad();
+    const cartons = pallets * GATE_PER_PALLET + loose, kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
+    commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, batch, pallets, parts, loose, cartons, kg }, who));
+    gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 Batch " + batch + " \u00B7 " + pallets + (pallets === 1 ? " pallet" : " pallets") + parts.map(x => " + " + x).join("") + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons\n" +
+      kg.toLocaleString("en-US") + " kg \u00B7 " + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
+    audit(me, "gateloads", id, "add");
     return send(res, 200, { ok: true, id, ts });
   }
   // the trucks the guard picks from: the administrator keeps the list

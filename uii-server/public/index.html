@@ -1894,6 +1894,10 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
 .gt-bfix:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
 .gt-paste { min-height: 110px; margin-bottom: 10px; font-family: inherit; }
 .gt-h3b { margin-top: 16px !important; }
+.gt-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gt-parts:empty { display: none; }
+.gt-part { padding: 3px 8px; border-radius: 999px; background: #e8edf6; color: #0f4c81; font-size: 13px; font-weight: 700; }
+html[data-theme="dark"] .gt-part { background: rgba(124,184,255,.16); color: #7cb8ff; }
 </style>
 </head>
 <body>
@@ -9416,7 +9420,7 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
 })();
 </script>
 <script>
-// ---- Gate log: the security guard records trucks loaded and the mass powder brought down ----
+// ---- Gate log: the security guard records the trucks loaded ----
 // The date and time are the server's (Ghana time) at the moment of saving. A guard with no other work sees only this
 // screen; the administrator opens it from the Gate button, can look at any day, and can delete an entry.
 (function () {
@@ -9455,31 +9459,24 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
       di.addEventListener("change", function () { S.day = di.value; load(); });
       pick.appendChild(el("span", null, "Day")); pick.appendChild(di); host.appendChild(pick);
     }
-    var tabs = el("div", "gt-tabs");
-    [["load", "Loading"], ["mass", "Mass powder"]].forEach(function (t) {
-      var b = el("button", "gt-tab" + (S.tab === t[0] ? " on" : ""), t[1]); b.type = "button";
-      b.addEventListener("click", function () { S.tab = t[0]; render(); }); tabs.appendChild(b);
-    });
-    host.appendChild(tabs);
     if (err) { host.appendChild(el("p", "gt-err", err)); return; }
     var j = S.data || { loads: [], mass: [] };
-    if (isToday && (S.v.guard || S.v.admin)) host.appendChild(S.tab === "load" ? loadForm() : massForm());
-    var list = S.tab === "load" ? j.loads : j.mass, sum = el("div", "gt-sum");
+    if (isToday && (S.v.guard || S.v.admin)) host.appendChild(loadForm());
+    var list = j.loads, sum = el("div", "gt-sum");
     function tile(v, l) { var t = el("div"); t.appendChild(el("b", null, v)); t.appendChild(el("span", null, l)); sum.appendChild(t); }
     var when = isToday ? " today" : "";
-    if (S.tab === "load") { tile(String(list.length), (list.length === 1 ? "truck" : "trucks") + when); tile(num(list.reduce(function (a, x) { return a + (x.pallets || 0); }, 0)), "pallets" + when);
+    if (S.tab === "load") { tile(String(list.length), (list.length === 1 ? "truck" : "trucks") + when); tile(num(list.reduce(function (a, x) { return a + (x.pallets || 0) + (x.parts ? x.parts.length : 0); }, 0)), "pallets" + when);
       tile(num(list.reduce(function (a, x) { return a + x.cartons; }, 0)), "cartons" + when); tile(num(Math.round(list.reduce(function (a, x) { return a + (x.kg || 0); }, 0) / 10) / 100) + " t", "weight" + when); }
-    else { tile(String(list.length), (list.length === 1 ? "delivery" : "deliveries") + when); tile(num(list.reduce(function (a, x) { return a + x.total; }, 0)) + " kg", "total" + when); }
     host.appendChild(sum);
     var card = el("div", "gt-card"); card.appendChild(el("h3", null, isToday ? "Today" : dayLong(new Date(S.day + "T12:00:00Z"))));
     if (!list.length) card.appendChild(el("p", "gt-mu", "Nothing recorded."));
     list.forEach(function (x) {
       var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
       if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product + (x.batch ? " \u00B7 Batch " + x.batch : ""))); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
-        if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") + (x.loose ? " + " + num(x.loose) + " loose" : "") + " \u00B7 " + num(x.kg) + " kg")); }
-      else { l.appendChild(el("b", null, num(x.bags) + (x.bags === 1 ? " bag" : " bags") + " × " + num(x.kg) + " kg")); l.appendChild(el("div", "gt-mu", hm(t) + (x.batch ? " · " + x.batch : "") + " · by " + x.name)); }
+        if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") +
+          (x.parts && x.parts.length ? x.parts.map(function (p) { return " + " + num(p); }).join("") : x.loose ? " + " + num(x.loose) + " loose" : "") + " \u00B7 " + num(x.kg) + " kg")); }
       it.appendChild(l);
-      var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", S.tab === "load" ? num(x.cartons) + " ctn" : num(x.total) + " kg"));
+      var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", num(x.cartons) + " ctn"));
       if (S.v.admin) {
         var del = el("button", "gt-del", "Delete"); del.type = "button";
         del.addEventListener("click", function () {
@@ -9491,7 +9488,7 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
       it.appendChild(r); card.appendChild(it);
     });
     host.appendChild(card);
-    if (S.v.admin && S.tab === "load") host.appendChild(truckCard());
+    if (S.v.admin) host.appendChild(truckCard());
   }
   // the administrator's list of trucks (the guard picks from it)
   function truckCard() {
@@ -9541,22 +9538,27 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
   function loadForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("0", "", 40), bt = inp("315", "numeric", 6), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("e.g. 20+12", "", 60), lp = el("div", "gt-parts"), bt = inp("315", "numeric", 6), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
     var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
     S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
     tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
     S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
-    // loose cartons may be written as 3+38, like on paper
-    function looseN() { return String(lo.value).split("+").reduce(function (a, x) { return a + (parseInt(x, 10) || 0); }, 0); }
+    // part pallets: each with its own number of cartons, written with + between them (20+12 is two part pallets)
+    function partsL() { return String(lo.value).split("+").map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }); }
+    function looseN() { return partsL().reduce(function (a, x) { return a + x; }, 0); }
     function cartons() { return (parseInt(pa.value, 10) || 0) * S.boot.perPallet + looseN(); }
-    function upd() { pa.value = pa.value.replace(/\D/g, ""); lo.value = lo.value.replace(/[^\d+]/g, "").replace(/\+{2,}/g, "+"); var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg"; }
+    function upd() {
+      pa.value = pa.value.replace(/\D/g, ""); lo.value = lo.value.replace(/[^\d+]/g, "").replace(/\+{2,}/g, "+");
+      var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg";
+      lp.textContent = ""; partsL().forEach(function (x, i) { lp.appendChild(el("span", "gt-part", "Pallet " + (i + 1) + ": " + x)); });
+    }
     pa.addEventListener("input", upd); lo.addEventListener("input", upd); upd();
     var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
     // batch: the year digit and 1489 are put in by themselves; only the code in the middle is typed
     var bw = el("div", "gt-batch"); bw.appendChild(el("span", "gt-bfix", String(gNow().getUTCFullYear() % 10))); bw.appendChild(bt); bw.appendChild(el("span", "gt-bfix", S.boot.batchEnd));
     bt.addEventListener("input", function () { bt.value = bt.value.replace(/\D/g, ""); });
     var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Batch", bw)); c.appendChild(r2);
-    var r3 = el("div", "gt-row"); r3.appendChild(field("Pallets (" + S.boot.perPallet + " cartons)", pa)); r3.appendChild(field("Loose cartons", lo)); c.appendChild(r3);
+    var r3 = el("div", "gt-row"); r3.appendChild(field("Pallets (" + S.boot.perPallet + " cartons)", pa)); var pf = field("Part pallets (cartons each)", lo); pf.appendChild(lp); r3.appendChild(pf); c.appendChild(r3);
     var r4 = el("div", "gt-row"); r4.appendChild(field("Total (" + S.boot.cartonKg + " kg a carton)", calc)); c.appendChild(r4);
     var b = saveBtn("Save loading", function () {
       msg.textContent = "";
@@ -9564,30 +9566,8 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
       if (!bt.value.trim()) { msg.textContent = "Write the batch code (the middle part)."; bt.focus(); return; }
       if (!(cartons() > 0)) { msg.textContent = "Write the number of pallets (or loose cartons)."; pa.focus(); return; }
       b.disabled = true;
-      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, loose: looseN(), code: bt.value }).then(function () {
+      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, parts: partsL(), code: bt.value }).then(function () {
         say("Loading saved"); load();
-      }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
-    });
-    c.appendChild(b); c.appendChild(msg); return c;
-  }
-  function massForm() {
-    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New mass delivery"));
-    var last = ""; try { last = localStorage.getItem("uii-gate-kg") || ""; } catch (e) {}
-    var bg = inp("0", "numeric", 5), kg = inp("e.g. 25", "decimal", 7), bt = inp("Optional", "", 40), tot = el("div", "gt-tot", "0 kg"), msg = el("p", "gt-err");
-    kg.value = last;
-    function kgv() { var v = parseFloat(String(kg.value).replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; }
-    function upd() { bg.value = bg.value.replace(/\D/g, ""); kg.value = kg.value.replace(/[^\d.,]/g, ""); tot.textContent = num(Math.round((parseInt(bg.value, 10) || 0) * kgv() * 100) / 100) + " kg"; }
-    bg.addEventListener("input", upd); kg.addEventListener("input", upd); upd();
-    var r1 = el("div", "gt-row"); r1.appendChild(field("Bags", bg)); r1.appendChild(field("Kg per bag", kg)); c.appendChild(r1);
-    var r2 = el("div", "gt-row"); r2.appendChild(field("Total", tot)); r2.appendChild(field("Batch / lot", bt)); c.appendChild(r2);
-    var b = saveBtn("Save mass", function () {
-      msg.textContent = "";
-      if (!(parseInt(bg.value, 10) > 0)) { msg.textContent = "Write the number of bags."; bg.focus(); return; }
-      if (!kgv() || kgv() > 1000) { msg.textContent = "Write the weight of one bag in kg."; kg.focus(); return; }
-      b.disabled = true;
-      api("POST", "mass", { bags: parseInt(bg.value, 10), kg: kgv(), batch: bt.value }).then(function () {
-        try { localStorage.setItem("uii-gate-kg", String(kgv())); } catch (e) {}
-        say("Mass saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
     });
     c.appendChild(b); c.appendChild(msg); return c;
