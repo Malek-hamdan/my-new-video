@@ -102,7 +102,7 @@
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
   function loadForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("0", "", 40), bt = inp("e.g. 6315 1489", "", 30), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("0", "", 40), bt = inp("315", "numeric", 6), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
     var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
     S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
     tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
@@ -113,16 +113,19 @@
     function upd() { pa.value = pa.value.replace(/\D/g, ""); lo.value = lo.value.replace(/[^\d+]/g, "").replace(/\+{2,}/g, "+"); var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg"; }
     pa.addEventListener("input", upd); lo.addEventListener("input", upd); upd();
     var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
-    var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Batch", bt)); c.appendChild(r2);
+    // batch: the year digit and 1489 are put in by themselves; only the code in the middle is typed
+    var bw = el("div", "gt-batch"); bw.appendChild(el("span", "gt-bfix", String(gNow().getUTCFullYear() % 10))); bw.appendChild(bt); bw.appendChild(el("span", "gt-bfix", S.boot.batchEnd));
+    bt.addEventListener("input", function () { bt.value = bt.value.replace(/\D/g, ""); });
+    var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Batch", bw)); c.appendChild(r2);
     var r3 = el("div", "gt-row"); r3.appendChild(field("Pallets (" + S.boot.perPallet + " cartons)", pa)); r3.appendChild(field("Loose cartons", lo)); c.appendChild(r3);
     var r4 = el("div", "gt-row"); r4.appendChild(field("Total (" + S.boot.cartonKg + " kg a carton)", calc)); c.appendChild(r4);
     var b = saveBtn("Save loading", function () {
       msg.textContent = "";
       if (!tr.value) { msg.textContent = "Choose the truck."; tr.focus(); return; }
-      if (!bt.value.trim()) { msg.textContent = "Write the batch."; bt.focus(); return; }
+      if (!bt.value.trim()) { msg.textContent = "Write the batch code (the middle part)."; bt.focus(); return; }
       if (!(cartons() > 0)) { msg.textContent = "Write the number of pallets (or loose cartons)."; pa.focus(); return; }
       b.disabled = true;
-      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, loose: looseN(), batch: bt.value }).then(function () {
+      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, loose: looseN(), code: bt.value }).then(function () {
         say("Loading saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
     });
