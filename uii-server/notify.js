@@ -218,7 +218,13 @@
     a.setAttribute("aria-label", "Shift start for " + p.name); b.setAttribute("aria-label", "Shift end for " + p.name);
     a.addEventListener("change", function () { pr.shiftStart = a.value; save(); });
     b.addEventListener("change", function () { pr.shiftEnd = b.value; save(); });
-    sh.appendChild(a); sh.appendChild(el("span", null, " to ")); sh.appendChild(b); tr.appendChild(sh);
+    sh.appendChild(a); sh.appendChild(el("span", null, " to ")); sh.appendChild(b);
+    // a time picker on a phone often cannot be emptied: Clear takes both times away (no greeting, no thank-you)
+    var clr = el("button", "nt-clr", "Clear"); clr.type = "button"; clr.title = "Remove the times"; clr.setAttribute("aria-label", "Remove the shift times for " + p.name);
+    clr.hidden = !pr.shiftStart && !pr.shiftEnd;
+    clr.addEventListener("click", function () { a.value = ""; b.value = ""; pr.shiftStart = ""; pr.shiftEnd = ""; clr.hidden = true; save(); });
+    a.addEventListener("change", function () { clr.hidden = !a.value && !b.value; }); b.addEventListener("change", function () { clr.hidden = !a.value && !b.value; });
+    sh.appendChild(clr); tr.appendChild(sh);
     var dd = el("td", "nt-days"); dd.setAttribute("data-label", "Days");
     DAYS.forEach(function (d) {
       var l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !!pr["d" + d[0]];

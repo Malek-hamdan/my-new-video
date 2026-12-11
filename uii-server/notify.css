@@ -49,3 +49,5 @@
 .nt-sched-tx { margin-top: 4px; font-size: 15px; }
 .nt-ann-ampm { font-size: 15px; }
 .nt-ann-clock { margin: 2px 0 6px; font-size: 13px; }
+.nt-clr { margin-left: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: #b42318; font: inherit; font-size: 12px; cursor: pointer; }
+.nt-clr[hidden] { display: none; }
