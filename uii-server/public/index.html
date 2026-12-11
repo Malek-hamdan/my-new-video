@@ -1835,6 +1835,52 @@
 .nt-ann-ampm { font-size: 15px; }
 .nt-ann-clock { margin: 2px 0 6px; font-size: 13px; }
 </style>
+<style>
+/* ---- Gate log (security guard) ---- */
+body.gate-only > *:not(#gateScreen):not(script):not(style):not(.status):not(#status) { display: none !important; }
+.gt-screen { min-height: 100vh; background: var(--bg, #f3f5f8); color: var(--text); }
+.gt-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: #0f4c81; color: #fff; }
+.gt-top b { display: block; font-size: 22px; }
+.gt-top span { font-size: 13px; opacity: .85; }
+.gt-out { border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.gt-body { max-width: 560px; margin: 0 auto; padding: 14px 16px 40px; }
+.gt-clock { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; }
+.gt-date { font-size: 18px; }
+.gt-time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gt-tz { font-size: 12px; color: var(--muted); }
+.gt-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 600; color: var(--muted); }
+.gt-pick .gt-in { width: auto; }
+.gt-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.gt-tab { flex: 1; min-height: 48px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.gt-tab.on { background: #0f4c81; border-color: #0f4c81; color: #fff; }
+.gt-card { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.gt-card h3 { margin: 0 0 10px; font-size: 16px; }
+.gt-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.gt-row > .gt-f { flex: 1; min-width: 0; }
+.gt-f label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.gt-in { width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 16px; }
+.gt-tot { min-height: 46px; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; background: #ecfdf3; border: 1px solid #abefc6; color: #067647; font-size: 18px; font-weight: 800; }
+.gt-save { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: #0f4c81; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.gt-save:disabled { opacity: .6; }
+.gt-err { margin: 8px 0 0; color: #b42318; font-size: 14px; }
+.gt-err:empty { display: none; }
+.gt-sum { display: flex; gap: 8px; margin-bottom: 12px; }
+.gt-sum > div { flex: 1; padding: 10px; text-align: center; background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 12px; }
+.gt-sum b { display: block; font-size: 20px; }
+.gt-sum span { font-size: 12px; color: var(--muted); }
+.gt-it { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.gt-it:first-of-type { border-top: 0; }
+.gt-it b { font-size: 15px; }
+.gt-mu { color: var(--muted); font-size: 13px; }
+.gt-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.gt-v { font-weight: 800; color: #0f4c81; white-space: nowrap; }
+.gt-del { padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: #b42318; font: inherit; font-size: 12px; cursor: pointer; }
+.gt-dlg .gt-card-dlg { width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; padding: 0; }
+.gt-dhead { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0; }
+.gt-dhead strong { font-size: 20px; }
+html[data-theme="dark"] .gt-v { color: #7cb8ff; }
+html[data-theme="dark"] .gt-tot { background: rgba(6,118,71,.18); border-color: #067647; color: #6fdc9d; }
+</style>
 </head>
 <body>
 
@@ -7176,12 +7222,14 @@
   // The server checks the password and keeps the accounts; the page shows what each person may do.
   var PERMS = [["receive", "Receive"], ["transfer", "Transfer"], ["edit", "Edit all"], ["editRef", "Edit Reference"], ["delete", "Delete"],
     ["order", "Order parts"], ["export", "Export"], ["backup", "Backups"], ["activity", "Activity"], ["users", "Users"],
-    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"]];
+    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"], ["security", "Security (gate log)"]];
   var PRESETS = {
     admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1, fixQty: 1 } },
     receiver: { label: "Storekeeper", perms: { receive: 1, transfer: 1, needsOk: 1 } },
     auditor: { label: "Auditor", perms: { editRef: 1, order: 1, "export": 1 } },
-    viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } }
+    viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } },
+    // the guard at the gate: records trucks loaded and mass powder brought down, nothing else
+    security: { label: "Security", perms: { security: 1 } }
   };
   var DEFAULT_USERS = [["malek", "Malek", "admin", "malek123"], ["saeed", "Saeed", "receiver", "saeed123"], ["night", "Night keeper", "receiver", "night123"],
     ["auditor", "Auditor", "auditor", "auditor123"], ["manager", "Manager", "viewer", "manager123"]];
@@ -9341,6 +9389,165 @@
       history.replaceState(null, "", location.pathname);
       handlePend(pid, q.get("do") === "approve" || q.get("do") === "reject" ? q.get("do") : "");
     }
+  }
+  if (window.claude && window.claude.use) window.claude.use("db").then(init);
+})();
+</script>
+<script>
+// ---- Gate log: the security guard records trucks loaded and the mass powder brought down ----
+// The date and time are the server's (Ghana time) at the moment of saving. A guard with no other work sees only this
+// screen; the administrator opens it from the Gate button, can look at any day, and can delete an entry.
+(function () {
+  "use strict";
+  var API = "/api/gate/", S = { boot: null, off: 0, tab: "load", day: "", data: null }, root = null, dlg = null, tick = null;
+  var DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function api(method, path, data) {
+    return fetch(API + path, { method: method, credentials: "same-origin", cache: "no-store",
+      headers: data !== undefined ? { "Content-Type": "application/json", "X-UII": "1" } : { "X-UII": "1" },
+      body: data !== undefined ? JSON.stringify(data) : undefined
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { status: r.status }; return j; }); });
+  }
+  function say(t, k) { if (window.uiiSay) window.uiiSay(t, k); }
+  function num(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  // Ghana time is UTC; the clock follows the server's
+  function gNow() { return new Date(Date.now() + S.off); }
+  function hm(d) { return p2(d.getUTCHours()) + ":" + p2(d.getUTCMinutes()); }
+  function dayLong(d) { return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+  function today() { return gNow().toISOString().slice(0, 10); }
+  function load() {
+    return api("GET", "day" + (S.boot.admin && S.day ? "?d=" + S.day : "")).then(function (j) { S.off = j.now - Date.now(); S.data = j; render(); }, function () { render("Could not load. Check the connection."); });
+  }
+  function field(lab, input) { var w = el("div", "gt-f"); w.appendChild(el("label", null, lab)); w.appendChild(input); return w; }
+  function inp(ph, mode, max) { var i = el("input", "gt-in"); i.placeholder = ph || ""; if (mode) i.inputMode = mode; if (max) i.maxLength = max; i.autocomplete = "off"; return i; }
+  function render(err) {
+    var host = root.querySelector(".gt-body"); host.textContent = "";
+    var d = gNow(), isToday = !S.boot.admin || !S.day || S.day === today();
+    // the clock
+    var clock = el("div", "gt-clock"); clock.appendChild(el("b", "gt-date", dayLong(d))); clock.appendChild(el("span", "gt-time", hm(d)));
+    clock.appendChild(el("span", "gt-tz", "Ghana time"));
+    host.appendChild(clock);
+    if (S.boot.admin) {
+      var pick = el("div", "gt-pick"), di = el("input", "gt-in"); di.type = "date"; di.value = S.day || today(); di.max = today();
+      di.addEventListener("change", function () { S.day = di.value; load(); });
+      pick.appendChild(el("span", null, "Day")); pick.appendChild(di); host.appendChild(pick);
+    }
+    var tabs = el("div", "gt-tabs");
+    [["load", "Loading"], ["mass", "Mass powder"]].forEach(function (t) {
+      var b = el("button", "gt-tab" + (S.tab === t[0] ? " on" : ""), t[1]); b.type = "button";
+      b.addEventListener("click", function () { S.tab = t[0]; render(); }); tabs.appendChild(b);
+    });
+    host.appendChild(tabs);
+    if (err) { host.appendChild(el("p", "gt-err", err)); return; }
+    var j = S.data || { loads: [], mass: [] };
+    if (isToday && (S.boot.guard || S.boot.admin)) host.appendChild(S.tab === "load" ? loadForm() : massForm());
+    var list = S.tab === "load" ? j.loads : j.mass, sum = el("div", "gt-sum");
+    function tile(v, l) { var t = el("div"); t.appendChild(el("b", null, v)); t.appendChild(el("span", null, l)); sum.appendChild(t); }
+    var when = isToday ? " today" : "";
+    if (S.tab === "load") { tile(String(list.length), (list.length === 1 ? "truck" : "trucks") + when); tile(num(list.reduce(function (a, x) { return a + x.cartons; }, 0)), "cartons" + when); }
+    else { tile(String(list.length), (list.length === 1 ? "delivery" : "deliveries") + when); tile(num(list.reduce(function (a, x) { return a + x.total; }, 0)) + " kg", "total" + when); }
+    host.appendChild(sum);
+    var card = el("div", "gt-card"); card.appendChild(el("h3", null, isToday ? "Today" : dayLong(new Date(S.day + "T12:00:00Z"))));
+    if (!list.length) card.appendChild(el("p", "gt-mu", "Nothing recorded."));
+    list.forEach(function (x) {
+      var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
+      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " · " + x.product)); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " · " + x.driver : "") + " · by " + x.name)); }
+      else { l.appendChild(el("b", null, num(x.bags) + (x.bags === 1 ? " bag" : " bags") + " × " + num(x.kg) + " kg")); l.appendChild(el("div", "gt-mu", hm(t) + (x.line ? " · Line " + x.line : "") + (x.batch ? " · " + x.batch : "") + " · by " + x.name)); }
+      it.appendChild(l);
+      var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", S.tab === "load" ? num(x.cartons) + " ctn" : num(x.total) + " kg"));
+      if (S.boot.admin) {
+        var del = el("button", "gt-del", "Delete"); del.type = "button";
+        del.addEventListener("click", function () {
+          if (!window.confirm("Delete this entry?")) return;
+          api("POST", "del", { kind: S.tab, id: x.id }).then(function () { say("Gate entry deleted"); load(); }, function () { say("Not deleted. Try again.", "error"); });
+        });
+        r.appendChild(del);
+      }
+      it.appendChild(r); card.appendChild(it);
+    });
+    host.appendChild(card);
+  }
+  function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
+  function loadForm() {
+    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
+    var tr = inp("e.g. GR 4521-22", "", 30), dr = inp("Name", "", 60), pr = el("select", "gt-in"), ct = inp("0", "numeric", 6), msg = el("p", "gt-err");
+    S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
+    ct.addEventListener("input", function () { ct.value = ct.value.replace(/\D/g, ""); });
+    var r1 = el("div", "gt-row"); r1.appendChild(field("Truck number", tr)); r1.appendChild(field("Driver", dr)); c.appendChild(r1);
+    var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Cartons", ct)); c.appendChild(r2);
+    var b = saveBtn("Save loading", function () {
+      msg.textContent = "";
+      if (!tr.value.trim()) { msg.textContent = "Write the truck number."; tr.focus(); return; }
+      if (!(parseInt(ct.value, 10) > 0)) { msg.textContent = "Write the number of cartons."; ct.focus(); return; }
+      b.disabled = true;
+      api("POST", "load", { truck: tr.value, driver: dr.value, product: pr.value, cartons: parseInt(ct.value, 10) }).then(function () {
+        say("Loading saved"); load();
+      }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
+    });
+    c.appendChild(b); c.appendChild(msg); return c;
+  }
+  function massForm() {
+    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New mass delivery"));
+    var last = ""; try { last = localStorage.getItem("uii-gate-kg") || ""; } catch (e) {}
+    var bg = inp("0", "numeric", 5), kg = inp("e.g. 25", "decimal", 7), ln = el("select", "gt-in"), bt = inp("Optional", "", 40), tot = el("div", "gt-tot", "0 kg"), msg = el("p", "gt-err");
+    kg.value = last;
+    [["", "—"], ["1", "Line 1"], ["2", "Line 2"]].forEach(function (o) { var e = el("option", null, o[1]); e.value = o[0]; ln.appendChild(e); });
+    function kgv() { var v = parseFloat(String(kg.value).replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; }
+    function upd() { bg.value = bg.value.replace(/\D/g, ""); kg.value = kg.value.replace(/[^\d.,]/g, ""); tot.textContent = num(Math.round((parseInt(bg.value, 10) || 0) * kgv() * 100) / 100) + " kg"; }
+    bg.addEventListener("input", upd); kg.addEventListener("input", upd); upd();
+    var r1 = el("div", "gt-row"); r1.appendChild(field("Bags", bg)); r1.appendChild(field("Kg per bag", kg)); c.appendChild(r1);
+    var r2 = el("div", "gt-row"); r2.appendChild(field("Total", tot)); r2.appendChild(field("Line", ln)); c.appendChild(r2);
+    var r3 = el("div", "gt-row"); r3.appendChild(field("Batch / lot", bt)); c.appendChild(r3);
+    var b = saveBtn("Save mass", function () {
+      msg.textContent = "";
+      if (!(parseInt(bg.value, 10) > 0)) { msg.textContent = "Write the number of bags."; bg.focus(); return; }
+      if (!kgv() || kgv() > 1000) { msg.textContent = "Write the weight of one bag in kg."; kg.focus(); return; }
+      b.disabled = true;
+      api("POST", "mass", { bags: parseInt(bg.value, 10), kg: kgv(), line: ln.value, batch: bt.value }).then(function () {
+        try { localStorage.setItem("uii-gate-kg", String(kgv())); } catch (e) {}
+        say("Mass saved"); load();
+      }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
+    });
+    c.appendChild(b); c.appendChild(msg); return c;
+  }
+  // the clock moves on by itself; the list follows the day
+  function startTick() {
+    if (tick) return;
+    var lastDay = today();
+    tick = setInterval(function () {
+      var shown = root && (S.boot.only || !dlg.hidden);
+      if (!shown) return;
+      var d = gNow(), t = root.querySelector(".gt-time"), dt = root.querySelector(".gt-date");
+      if (t) t.textContent = hm(d); if (dt) dt.textContent = dayLong(d);
+      if (today() !== lastDay) { lastDay = today(); if (!S.day || S.boot.only) load(); }
+    }, 5000);
+  }
+  function buildScreen() {
+    root = el("div", "gt-screen"); root.id = "gateScreen";
+    var top = el("div", "gt-top"), l = el("div"); l.appendChild(el("b", null, "UII Gate")); l.appendChild(el("span", null, "Security · " + S.boot.name)); top.appendChild(l);
+    var out = el("button", "gt-out", "Sign out"); out.type = "button"; out.addEventListener("click", function () { var so = document.getElementById("signOut"); if (so) so.click(); });
+    top.appendChild(out); root.appendChild(top); root.appendChild(el("div", "gt-body"));
+    document.body.appendChild(root); document.body.classList.add("gate-only");
+  }
+  function buildDialog() {
+    dlg = el("div", "confirm gt-dlg"); dlg.hidden = true; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", "Gate log");
+    root = el("div", "confirm-card gt-card-dlg");
+    var head = el("div", "gt-dhead"); head.appendChild(el("strong", null, "Gate log")); var cl = el("button", "btn", "Close"); cl.type = "button";
+    cl.addEventListener("click", function () { dlg.hidden = true; }); head.appendChild(cl); root.appendChild(head); root.appendChild(el("div", "gt-body"));
+    dlg.appendChild(root); document.body.appendChild(dlg);
+    dlg.addEventListener("keydown", function (e) { if (e.key === "Escape") dlg.hidden = true; });
+    var btn = el("button", "btn gt-btn", "Gate"); btn.type = "button"; btn.id = "gateBtn";
+    btn.addEventListener("click", function () { S.day = ""; dlg.hidden = false; render(); load(); });
+    var host = document.querySelector("header .header-actions"), theme = document.getElementById("themeBtn");
+    if (host) host.insertBefore(btn, theme || host.firstChild);
+  }
+  function init() {
+    api("GET", "boot").then(function (b) {
+      S.boot = b; S.off = b.now - Date.now();
+      if (b.only) { buildScreen(); render(); load(); } else if (b.admin || b.guard) buildDialog();
+      startTick();
+    }, function () {});
   }
   if (window.claude && window.claude.use) window.claude.use("db").then(init);
 })();

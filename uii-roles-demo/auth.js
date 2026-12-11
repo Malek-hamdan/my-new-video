@@ -2,12 +2,14 @@
   // Demo only: the checks run in this page. The real version keeps them on a server.
   var PERMS = [["receive", "Receive"], ["transfer", "Transfer"], ["edit", "Edit all"], ["editRef", "Edit Reference"], ["delete", "Delete"],
     ["order", "Order parts"], ["export", "Export"], ["backup", "Backups"], ["activity", "Activity"], ["users", "Users"],
-    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"]];
+    ["needsOk", "Needs approval"], ["approve", "Approves"], ["fixQty", "Correct quantity"], ["security", "Security (gate log)"]];
   var PRESETS = {
     admin: { label: "Admin", perms: { receive: 1, transfer: 1, edit: 1, editRef: 1, "delete": 1, order: 1, "export": 1, backup: 1, activity: 1, users: 1, approve: 1, fixQty: 1 } },
     receiver: { label: "Storekeeper", perms: { receive: 1, transfer: 1, needsOk: 1 } },
     auditor: { label: "Auditor", perms: { editRef: 1, order: 1, "export": 1 } },
-    viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } }
+    viewer: { label: "Viewer", perms: { "export": 1, activity: 1 } },
+    // the guard at the gate: records trucks loaded and mass powder brought down, nothing else
+    security: { label: "Security", perms: { security: 1 } }
   };
   var DEFAULT_USERS = [["malek", "Malek", "admin", "malek123"], ["saeed", "Saeed", "receiver", "saeed123"], ["night", "Night keeper", "receiver", "night123"],
     ["auditor", "Auditor", "auditor", "auditor123"], ["manager", "Manager", "viewer", "manager123"]];

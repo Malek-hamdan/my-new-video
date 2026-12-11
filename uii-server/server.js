@@ -732,6 +732,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/me") return send(res, 200, { username: me.username });
     if (p === "/api/chat" || p.startsWith("/api/chat/")) return await handleChat(req, res, me, url, p);
     if (p === "/api/notify" || p.startsWith("/api/notify/")) return await handleNotify(req, res, me, url, p);
+    if (p === "/api/gate" || p.startsWith("/api/gate/")) return await handleGate(req, res, me, url, p);
 
     if (p === "/api/return" && req.method === "POST") return send(res, ...returnParts(me, await readBody(req)));
 
@@ -1318,6 +1319,58 @@ function shiftTick(nowMs) {
   }
   // old markers go after two weeks
   if (now.getUTCMinutes() === 0) for (const [id, v] of Array.from(load("notifystate"))) if ((id.startsWith("thx-") || id.startsWith("grt-") || id.startsWith("sch-")) && now.getTime() - v.at > 14 * 86400e3) commit("notifystate", id);
+}
+// ---------- Gate log: the security guard records trucks loaded and the mass powder brought down ----------
+// Kept only on the server (not in /api/c). The time is the server's (Ghana time, the same as UTC) at the moment of saving,
+// so nobody can put in another time. The guard sees today only; the administrator sees any day and may delete an entry.
+const GATE_PRODUCTS = ["Shrimp", "Dedede", "Tablet", "Chicken", "Other"];
+const GATE_MAIN = ["receive", "transfer", "edit", "editRef", "delete", "order", "export", "backup", "activity", "users", "approve", "fixQty"];
+function gateDay(ts) { return new Date(ts).toISOString().slice(0, 10); }
+async function handleGate(req, res, me, url, p) {
+  const admin = can(me, "users"), guard = can(me, "security"), sub = p.slice("/api/gate".length).replace(/^\//, "");
+  const bad = c => send(res, c || 400, { code: c === 403 ? "not_granted" : c === 404 ? "not_found" : c === 429 ? "rate_limited" : "invalid_argument" });
+  if (!admin && !guard) return bad(403);
+  if (["gateloads", "gatemass"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  const body = async () => { const b = await readBody(req, 4096); return b && typeof b === "object" && !Array.isArray(b) ? b : null; };
+  const txt = (v, max) => { const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""; return t.length <= max && !/[\u0000-\u001f]/.test(t) ? t : null; };
+  const who = { by: me.username, name: me.name || me.username };
+  if (sub === "boot" && req.method === "GET") {
+    // a guard with no other work sees only the gate screen
+    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS });
+  }
+  if (sub === "day" && req.method === "GET") {
+    const today = gateDay(Date.now()), want = String(url.searchParams.get("d") || today);
+    const day = admin && /^\d{4}-\d{2}-\d{2}$/.test(want) ? want : today;
+    const pick = c => Array.from(load(c)).filter(([, x]) => x.day === day).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => b.ts - a.ts);
+    return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass") });
+  }
+  if ((sub === "load" || sub === "mass") && req.method === "POST") {
+    if (!guard && !admin) return bad(403);
+    if (overRate(me.username, "gate", 300)) return bad(429);
+    const b = await body(); if (!b) return bad();
+    const ts = Date.now(), id = "g" + ts.toString(36) + crypto.randomBytes(3).toString("hex");
+    if (sub === "load") {
+      const truck = txt(b.truck, 30), driver = txt(b.driver, 60), cartons = wholeNum(b.cartons);
+      if (!truck || driver === null || GATE_PRODUCTS.indexOf(b.product) < 0 || !cartons || cartons > 100000) return bad();
+      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck, driver, product: b.product, cartons }, who));
+    } else {
+      const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40), line = String(b.line || "");
+      if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null || ["", "1", "2"].indexOf(line) < 0) return bad();
+      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total: Math.round(bags * kg * 100) / 100, line, batch }, who));
+    }
+    audit(me, sub === "load" ? "gateloads" : "gatemass", id, "add");
+    return send(res, 200, { ok: true, id, ts });
+  }
+  if (sub === "del" && req.method === "POST") {
+    if (!admin) return bad(403);
+    const b = await body(); const c = b && b.kind === "mass" ? "gatemass" : b && b.kind === "load" ? "gateloads" : "";
+    if (!c || typeof b.id !== "string" || !load(c).get(b.id)) return bad(404);
+    const cur = load(c).get(b.id);
+    commit(c, b.id); audit(me, c, b.id, "delete");
+    try { actlogAdd(me, "Deleted a gate entry (" + (c === "gatemass" ? "mass " + cur.bags + " bags x " + cur.kg + " kg" : "loading " + cur.truck + ", " + cur.cartons + " cartons") + ", " + gateDay(cur.ts) + ")", ""); } catch (e) {}
+    return send(res, 200, { ok: true });
+  }
+  return bad(404);
 }
 async function handleNotify(req, res, me, url, p) {
   const admin = can(me, "users"), sub = p.slice("/api/notify".length).replace(/^\//, ""), getMethod = req.method === "GET", post = req.method === "POST";
