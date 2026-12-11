@@ -9519,10 +9519,16 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
   }
   // the message sent on WhatsApp for one loading
   function waText(x) {
-    var t = new Date(x.ts), out = ["UII \u2013 Truck Loaded", "Truck: " + x.truck + (x.driver ? " (" + x.driver + ")" : ""), "Date: " + dayLong(t) + ", " + hm(t)];
-    if (x.lines && x.lines.length) x.lines.forEach(function (ln) { out.push((ln.product ? ln.product + " \u00B7 " : "") + "Batch " + ln.batch + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join("")); });
-    else out.push((x.product || "") + (x.batch ? " \u00B7 Batch " + x.batch : "") + ": " + num(x.pallets || 0) + " pallets" + (x.parts || []).map(function (p) { return " + " + num(p); }).join(""));
-    out.push("Total: " + num(x.cartons) + " cartons \u00B7 " + num(x.kg) + " kg");
+    // WhatsApp shows *text* in bold; one block for the truck, one for each batch, one for the totals
+    var t = new Date(x.ts), out = ["*UII – TRUCK LOADED*", "", "*Date:* " + dayLong(t) + ", " + hm(t), "*Truck:* " + x.truck];
+    if (x.driver) out.push("*Driver:* " + x.driver);
+    var ls = x.lines && x.lines.length ? x.lines : [{ product: x.product, batch: x.batch, pallets: x.pallets || 0, parts: x.parts || [], cartons: x.cartons }];
+    ls.forEach(function (ln) {
+      out.push("");
+      out.push("*" + (ln.product ? ln.product + " – " : "") + "Batch " + ln.batch + "*");
+      out.push(num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + (ln.parts || []).map(function (p) { return " + " + num(p); }).join("") + " = " + num(ln.cartons) + " cartons");
+    });
+    out.push(""); out.push("*Total:* " + num(x.cartons) + " cartons"); out.push("*Weight:* " + num(x.kg) + " kg");
     return out.join("\n");
   }
   // the administrator: the WhatsApp number loadings are sent to
