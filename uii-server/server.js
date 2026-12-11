@@ -1361,24 +1361,26 @@ async function handleGate(req, res, me, url, p) {
     // the truck is picked from the administrator's list (its owner comes with it); the cartons and the weight are worked out here.
     // One or more batches on a truck, each with its own pallets: [{ code, pallets, parts }]
     // (code: the middle part of the batch; full pallets of 65 cartons; part pallets each with its own cartons)
-    const raw = Array.isArray(b.lines) ? b.lines : [{ code: Array.isArray(b.codes) ? b.codes[0] : b.code, pallets: b.pallets, parts: b.parts }];
+    // each batch has its own product (a truck may carry Dedede and Shrimp)
+    const raw = Array.isArray(b.lines) ? b.lines : [{ product: b.product, code: Array.isArray(b.codes) ? b.codes[0] : b.code, pallets: b.pallets, parts: b.parts }];
     const t = load("gatetrucks").get(String(b.truckId || ""));
-    if (!t || GATE_PRODUCTS.indexOf(b.product) < 0 || !raw.length || raw.length > 20) return bad();
+    if (!t || !raw.length || raw.length > 20) return bad();
     const lines = [];
     for (const r of raw) {
       if (!r || typeof r !== "object") return bad();
       const code = String(r.code == null ? "" : r.code), pl = wholeNum(norm(r.pallets) === "" ? 0 : r.pallets), pt = Array.isArray(r.parts) ? r.parts.map(wholeNum) : [];
-      if (!/^\d{1,6}$/.test(code) || pl === null || pl > 1000 || pt.length > 50 || pt.some(x => !x || x > 10000)) return bad();
+      const prod = r.product === undefined ? b.product : r.product;
+      if (GATE_PRODUCTS.indexOf(prod) < 0 || !/^\d{1,6}$/.test(code) || pl === null || pl > 1000 || pt.length > 50 || pt.some(x => !x || x > 10000)) return bad();
       const lc = pl * GATE_PER_PALLET + pt.reduce((a, x) => a + x, 0);
       if (!lc) return bad();
-      lines.push({ batch: gateBatch(code, ts), pallets: pl, parts: pt, cartons: lc });
+      lines.push({ product: prod, batch: gateBatch(code, ts), pallets: pl, parts: pt, cartons: lc });
     }
-    const batches = lines.map(l => l.batch), batch = batches.join(", ");
+    const batches = lines.map(l => l.batch), batch = batches.join(", "), product = Array.from(new Set(lines.map(l => l.product))).join(" + ");
     const pallets = lines.reduce((a, l) => a + l.pallets, 0), parts = [].concat(...lines.map(l => l.parts)), loose = parts.reduce((a, x) => a + x, 0);
     const cartons = lines.reduce((a, l) => a + l.cartons, 0), kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
-    commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, batch, batches, lines, pallets, parts, loose, cartons, kg }, who));
-    gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons \u00B7 " + kg.toLocaleString("en-US") + " kg\n" +
-      lines.map(l => "Batch " + l.batch + ": " + l.pallets + (l.pallets === 1 ? " pallet" : " pallets") + l.parts.map(x => " + " + x).join("")).join("\n") +
+    commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product, batch, batches, lines, pallets, parts, loose, cartons, kg }, who));
+    gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: cartons.toLocaleString("en-US") + " cartons \u00B7 " + kg.toLocaleString("en-US") + " kg\n" +
+      lines.map(l => l.product + " \u00B7 " + l.batch + ": " + l.pallets + (l.pallets === 1 ? " pallet" : " pallets") + l.parts.map(x => " + " + x).join("")).join("\n") +
       "\n" + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
     audit(me, "gateloads", id, "add");
     return send(res, 200, { ok: true, id, ts });
