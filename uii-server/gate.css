@@ -60,3 +60,11 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
 .gt-parts:empty { display: none; }
 .gt-part { padding: 3px 8px; border-radius: 999px; background: #e8edf6; color: #0f4c81; font-size: 13px; font-weight: 700; }
 html[data-theme="dark"] .gt-part { background: rgba(124,184,255,.16); color: #7cb8ff; }
+.gt-lines { display: grid; gap: 10px; margin-bottom: 10px; }
+.gt-bl { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 2px; background: var(--bg, #f8fafc); }
+.gt-bl-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.gt-bl-n { font-weight: 800; }
+.gt-bl-full { color: #0f4c81; }
+.gt-bl-h .gt-del { margin-left: auto; }
+.gt-more { width: 100%; min-height: 44px; margin-bottom: 12px; border: 1px dashed #0f4c81; border-radius: 12px; background: transparent; color: #0f4c81; font: inherit; font-weight: 700; cursor: pointer; }
+html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #7cb8ff; border-color: #7cb8ff; }

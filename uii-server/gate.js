@@ -50,9 +50,10 @@
     if (!list.length) card.appendChild(el("p", "gt-mu", "Nothing recorded."));
     list.forEach(function (x) {
       var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
-      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product + (x.batch ? " \u00B7 Batch " + x.batch : ""))); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
-        if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") +
-          (x.parts && x.parts.length ? x.parts.map(function (p) { return " + " + num(p); }).join("") : x.loose ? " + " + num(x.loose) + " loose" : "") + " \u00B7 " + num(x.kg) + " kg")); }
+      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product + (x.batch && !(x.lines && x.lines.length) ? " \u00B7 Batch " + x.batch : ""))); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
+        if (x.lines && x.lines.length) x.lines.forEach(function (ln) { l.appendChild(el("div", "gt-mu", ln.batch + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join(""))); });
+        else if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") + (x.parts && x.parts.length ? x.parts.map(function (p) { return " + " + num(p); }).join("") : x.loose ? " + " + num(x.loose) + " loose" : "")));
+        l.appendChild(el("div", "gt-mu", num(x.kg) + " kg")); }
       it.appendChild(l);
       var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", num(x.cartons) + " ctn"));
       if (S.v.admin) {
@@ -114,54 +115,66 @@
     return c;
   }
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
-  function loadForm() {
-    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("e.g. 20 12", "numeric", 60), lp = el("div", "gt-parts"), bt = inp("e.g. 210 352", "numeric", 80), bp = el("div", "gt-parts"), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
-    var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
-    S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
-    tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
-    S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
-    // part pallets: each with its own number of cartons, written with + between them (20+12 is two part pallets)
-    function partsL() { return String(lo.value).split("+").map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }); }
-    function looseN() { return partsL().reduce(function (a, x) { return a + x; }, 0); }
-    function cartons() { return (parseInt(pa.value, 10) || 0) * S.boot.perPallet + looseN(); }
-    function upd() {
-      pa.value = pa.value.replace(/\D/g, "");
-      var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg";
-      lp.textContent = ""; partsL().forEach(function (x, i) { lp.appendChild(el("span", "gt-part", "Pallet " + (i + 1) + ": " + x)); });
-    }
-    // two digits make one part pallet: the + is put in by itself (5 cartons is written 05); deleting takes it away again
-    lo.addEventListener("input", function (e) {
+  // part pallets: two digits each, the + is put in by itself (5 cartons is written 05); deleting takes it away again
+  function autoPlus(input, after) {
+    input.addEventListener("input", function (e) {
       var del = !!(e && e.inputType && e.inputType.indexOf("delete") === 0), out = [];
-      lo.value.replace(/[^\d+]/g, "").split("+").forEach(function (g) { while (g.length > 2) { out.push(g.slice(0, 2)); g = g.slice(2); } out.push(g); });
+      input.value.replace(/[^\d+]/g, "").split("+").forEach(function (g) { while (g.length > 2) { out.push(g.slice(0, 2)); g = g.slice(2); } out.push(g); });
       var v = out.filter(function (g, i) { return g !== "" || i === out.length - 1; }).join("+");
       if (del) v = v.replace(/\+$/, ""); else if (/\d\d$/.test(v)) v += "+";
-      lo.value = v; upd();
+      input.value = v; after();
     });
-    pa.addEventListener("input", upd); upd();
+  }
+  // one batch on the truck: its code (the middle part), its full pallets and its part pallets
+  function batchLine(n, onChange, onRemove) {
+    var box = el("div", "gt-bl"), head = el("div", "gt-bl-h"), y = String(gNow().getUTCFullYear() % 10);
+    var code = inp("e.g. 210", "numeric", 6), full = el("b", "gt-bl-full", ""), pa = inp("0", "numeric", 4), lo = inp("e.g. 20 12", "numeric", 60), lp = el("div", "gt-parts");
+    head.appendChild(el("span", "gt-bl-n", "Batch " + n)); head.appendChild(full);
+    if (onRemove) { var rm = el("button", "gt-del", "Remove"); rm.type = "button"; rm.addEventListener("click", function () { box.remove(); onRemove(); }); head.appendChild(rm); }
+    box.appendChild(head);
+    var r = el("div", "gt-row"); r.appendChild(field("Batch code", code)); r.appendChild(field("Pallets (" + S.boot.perPallet + ")", pa)); box.appendChild(r);
+    var r2 = el("div", "gt-row"), pf = field("Part pallets (cartons each)", lo); pf.appendChild(lp); r2.appendChild(pf); box.appendChild(r2);
+    function parts() { return String(lo.value).split("+").map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }); }
+    function upd() {
+      code.value = code.value.replace(/\D/g, ""); pa.value = pa.value.replace(/\D/g, "");
+      full.textContent = code.value ? y + code.value + " " + S.boot.batchEnd : "";
+      lp.textContent = ""; parts().forEach(function (x, i) { lp.appendChild(el("span", "gt-part", "Pallet " + (i + 1) + ": " + x)); });
+      onChange();
+    }
+    code.addEventListener("input", upd); pa.addEventListener("input", upd); autoPlus(lo, upd);
+    box.data = function () { return { code: code.value, pallets: parseInt(pa.value, 10) || 0, parts: parts() }; };
+    box.focusCode = function () { code.focus(); };
+    return box;
+  }
+  function loadForm() {
+    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), calc = el("div", "gt-tot"), msg = el("p", "gt-err"), lines = el("div", "gt-lines");
+    var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
+    S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " · " + t.owner); o.value = t.id; tr.appendChild(o); });
+    tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
+    S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
+    function all() { return Array.prototype.map.call(lines.children, function (b) { return b.data(); }); }
+    function cartons() { return all().reduce(function (a, d) { return a + d.pallets * S.boot.perPallet + d.parts.reduce(function (x, y) { return x + y; }, 0); }, 0); }
+    function upd() { var k = cartons(); calc.textContent = num(k) + " cartons · " + num(Math.round(k * S.boot.cartonKg * 100) / 100) + " kg"; }
+    function renumber() { Array.prototype.forEach.call(lines.children, function (b, i) { b.querySelector(".gt-bl-n").textContent = "Batch " + (i + 1); }); upd(); }
+    function addLine(first) { var b = batchLine(lines.children.length + 1, upd, first ? null : renumber); lines.appendChild(b); upd(); return b; }
     var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
-    // batches: only the middle code is typed (3 digits); the comma comes by itself, so a second batch can follow.
-    // Underneath each one shows in full: the year digit, the code, 1489
-    function codesL() { return bt.value.split(",").map(function (x) { return x.trim(); }).filter(function (x) { return /^\d+$/.test(x); }); }
-    function showCodes() { bp.textContent = ""; var y = String(gNow().getUTCFullYear() % 10); codesL().forEach(function (x) { bp.appendChild(el("span", "gt-part", y + x + " " + S.boot.batchEnd)); }); }
-    bt.addEventListener("input", function (e) {
-      var del = !!(e && e.inputType && e.inputType.indexOf("delete") === 0), out = [];
-      bt.value.replace(/[^\d,]/g, "").split(",").forEach(function (g) { while (g.length > 3) { out.push(g.slice(0, 3)); g = g.slice(3); } out.push(g); });
-      var v = out.filter(function (g, i) { return g !== "" || i === out.length - 1; }).join(",");
-      if (del) v = v.replace(/,$/, ""); else if (/\d{3}$/.test(v)) v += ",";
-      bt.value = v.replace(/,/g, ", ").replace(/,\s*$/, del ? "" : ", "); showCodes();
-    });
     var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); c.appendChild(r2);
-    var r2b = el("div", "gt-row"), bf = field("Batch codes (the middle part)", bt); bf.appendChild(bp); r2b.appendChild(bf); c.appendChild(r2b);
-    var r3 = el("div", "gt-row"); r3.appendChild(field("Pallets (" + S.boot.perPallet + " cartons)", pa)); var pf = field("Part pallets (cartons each)", lo); pf.appendChild(lp); r3.appendChild(pf); c.appendChild(r3);
+    c.appendChild(lines); addLine(true);
+    var more = el("button", "gt-more", "+ Another batch"); more.type = "button";
+    more.addEventListener("click", function () { addLine(false).focusCode(); });
+    c.appendChild(more);
     var r4 = el("div", "gt-row"); r4.appendChild(field("Total (" + S.boot.cartonKg + " kg a carton)", calc)); c.appendChild(r4);
     var b = saveBtn("Save loading", function () {
       msg.textContent = "";
+      var d = all();
       if (!tr.value) { msg.textContent = "Choose the truck."; tr.focus(); return; }
-      if (!codesL().length) { msg.textContent = "Write the batch code (the middle part)."; bt.focus(); return; }
-      if (!(cartons() > 0)) { msg.textContent = "Write the number of pallets (or loose cartons)."; pa.focus(); return; }
+      for (var i = 0; i < d.length; i++) {
+        if (!d[i].code) { msg.textContent = "Batch " + (i + 1) + ": write the batch code."; lines.children[i].focusCode(); return; }
+        if (!(d[i].pallets || d[i].parts.length)) { msg.textContent = "Batch " + (i + 1) + ": write the pallets."; return; }
+      }
       b.disabled = true;
-      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, parts: partsL(), codes: codesL() }).then(function () {
+      api("POST", "load", { truckId: tr.value, product: pr.value, lines: d }).then(function () {
         say("Loading saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
     });
