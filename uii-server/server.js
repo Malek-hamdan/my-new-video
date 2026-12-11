@@ -1361,15 +1361,18 @@ async function handleGate(req, res, me, url, p) {
     // the truck is picked from the administrator's list; its owner comes with it.
     // full pallets (65 cartons each), and part pallets each with its own number of cartons (20+12 is two part pallets);
     // the cartons and the weight are worked out here
-    const code = /^\d{1,6}$/.test(String(b.code || "")) ? String(b.code) : "", batch = code ? gateBatch(code, ts) : "", t = load("gatetrucks").get(String(b.truckId || ""));
+    // one or more batches on a truck: each typed as its middle code
+    const codes = Array.isArray(b.codes) ? b.codes.map(String) : b.code !== undefined ? [String(b.code)] : [];
+    const okCodes = codes.length >= 1 && codes.length <= 20 && codes.every(c => /^\d{1,6}$/.test(c));
+    const batches = okCodes ? codes.map(c => gateBatch(c, ts)) : [], batch = batches.join(", "), t = load("gatetrucks").get(String(b.truckId || ""));
     const pallets = wholeNum(norm(b.pallets) === "" ? 0 : b.pallets);
     const parts = Array.isArray(b.parts) ? b.parts.map(wholeNum) : [];
     if (!t || !batch || GATE_PRODUCTS.indexOf(b.product) < 0 || pallets === null || pallets > 1000 || parts.length > 50 || parts.some(x => !x || x > 10000)) return bad();
     const loose = parts.reduce((a, x) => a + x, 0);
     if (!(pallets + loose)) return bad();
     const cartons = pallets * GATE_PER_PALLET + loose, kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
-    commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, batch, pallets, parts, loose, cartons, kg }, who));
-    gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 Batch " + batch + " \u00B7 " + pallets + (pallets === 1 ? " pallet" : " pallets") + parts.map(x => " + " + x).join("") + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons\n" +
+    commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, batch, batches, pallets, parts, loose, cartons, kg }, who));
+    gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 Batch" + (batches.length > 1 ? "es " : " ") + batch + " \u00B7 " + pallets + (pallets === 1 ? " pallet" : " pallets") + parts.map(x => " + " + x).join("") + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons\n" +
       kg.toLocaleString("en-US") + " kg \u00B7 " + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
     audit(me, "gateloads", id, "add");
     return send(res, 200, { ok: true, id, ts });
