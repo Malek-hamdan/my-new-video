@@ -57,7 +57,7 @@
     list.forEach(function (x) {
       var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
       if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " · " + x.product)); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " · " + x.driver : "") + " · by " + x.name)); }
-      else { l.appendChild(el("b", null, num(x.bags) + (x.bags === 1 ? " bag" : " bags") + " × " + num(x.kg) + " kg")); l.appendChild(el("div", "gt-mu", hm(t) + (x.line ? " · Line " + x.line : "") + (x.batch ? " · " + x.batch : "") + " · by " + x.name)); }
+      else { l.appendChild(el("b", null, num(x.bags) + (x.bags === 1 ? " bag" : " bags") + " × " + num(x.kg) + " kg")); l.appendChild(el("div", "gt-mu", hm(t) + (x.batch ? " · " + x.batch : "") + " · by " + x.name)); }
       it.appendChild(l);
       var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", S.tab === "load" ? num(x.cartons) + " ctn" : num(x.total) + " kg"));
       if (S.boot.admin) {
@@ -94,21 +94,19 @@
   function massForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New mass delivery"));
     var last = ""; try { last = localStorage.getItem("uii-gate-kg") || ""; } catch (e) {}
-    var bg = inp("0", "numeric", 5), kg = inp("e.g. 25", "decimal", 7), ln = el("select", "gt-in"), bt = inp("Optional", "", 40), tot = el("div", "gt-tot", "0 kg"), msg = el("p", "gt-err");
+    var bg = inp("0", "numeric", 5), kg = inp("e.g. 25", "decimal", 7), bt = inp("Optional", "", 40), tot = el("div", "gt-tot", "0 kg"), msg = el("p", "gt-err");
     kg.value = last;
-    [["", "—"], ["1", "Line 1"], ["2", "Line 2"]].forEach(function (o) { var e = el("option", null, o[1]); e.value = o[0]; ln.appendChild(e); });
     function kgv() { var v = parseFloat(String(kg.value).replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; }
     function upd() { bg.value = bg.value.replace(/\D/g, ""); kg.value = kg.value.replace(/[^\d.,]/g, ""); tot.textContent = num(Math.round((parseInt(bg.value, 10) || 0) * kgv() * 100) / 100) + " kg"; }
     bg.addEventListener("input", upd); kg.addEventListener("input", upd); upd();
     var r1 = el("div", "gt-row"); r1.appendChild(field("Bags", bg)); r1.appendChild(field("Kg per bag", kg)); c.appendChild(r1);
-    var r2 = el("div", "gt-row"); r2.appendChild(field("Total", tot)); r2.appendChild(field("Line", ln)); c.appendChild(r2);
-    var r3 = el("div", "gt-row"); r3.appendChild(field("Batch / lot", bt)); c.appendChild(r3);
+    var r2 = el("div", "gt-row"); r2.appendChild(field("Total", tot)); r2.appendChild(field("Batch / lot", bt)); c.appendChild(r2);
     var b = saveBtn("Save mass", function () {
       msg.textContent = "";
       if (!(parseInt(bg.value, 10) > 0)) { msg.textContent = "Write the number of bags."; bg.focus(); return; }
       if (!kgv() || kgv() > 1000) { msg.textContent = "Write the weight of one bag in kg."; kg.focus(); return; }
       b.disabled = true;
-      api("POST", "mass", { bags: parseInt(bg.value, 10), kg: kgv(), line: ln.value, batch: bt.value }).then(function () {
+      api("POST", "mass", { bags: parseInt(bg.value, 10), kg: kgv(), batch: bt.value }).then(function () {
         try { localStorage.setItem("uii-gate-kg", String(kgv())); } catch (e) {}
         say("Mass saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });

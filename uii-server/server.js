@@ -1354,9 +1354,9 @@ async function handleGate(req, res, me, url, p) {
       if (!truck || driver === null || GATE_PRODUCTS.indexOf(b.product) < 0 || !cartons || cartons > 100000) return bad();
       commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck, driver, product: b.product, cartons }, who));
     } else {
-      const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40), line = String(b.line || "");
-      if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null || ["", "1", "2"].indexOf(line) < 0) return bad();
-      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total: Math.round(bags * kg * 100) / 100, line, batch }, who));
+      const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40);
+      if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null) return bad();
+      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total: Math.round(bags * kg * 100) / 100, batch }, who));
     }
     audit(me, sub === "load" ? "gateloads" : "gatemass", id, "add");
     return send(res, 200, { ok: true, id, ts });
