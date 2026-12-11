@@ -9522,7 +9522,7 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
     var t = new Date(x.ts), out = ["UII \u2013 Truck Loaded", "Truck: " + x.truck + (x.driver ? " (" + x.driver + ")" : ""), "Date: " + dayLong(t) + ", " + hm(t)];
     if (x.lines && x.lines.length) x.lines.forEach(function (ln) { out.push((ln.product ? ln.product + " \u00B7 " : "") + "Batch " + ln.batch + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join("")); });
     else out.push((x.product || "") + (x.batch ? " \u00B7 Batch " + x.batch : "") + ": " + num(x.pallets || 0) + " pallets" + (x.parts || []).map(function (p) { return " + " + num(p); }).join(""));
-    out.push("Total: " + num(x.cartons) + " cartons \u00B7 " + num(x.kg) + " kg"); out.push("By: " + x.name);
+    out.push("Total: " + num(x.cartons) + " cartons \u00B7 " + num(x.kg) + " kg");
     return out.join("\n");
   }
   // the administrator: the WhatsApp number loadings are sent to
