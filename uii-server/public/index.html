@@ -9538,7 +9538,7 @@ html[data-theme="dark"] .gt-part { background: rgba(124,184,255,.16); color: #7c
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
   function loadForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("e.g. 20+12", "", 60), lp = el("div", "gt-parts"), bt = inp("315", "numeric", 6), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("e.g. 20 12", "numeric", 60), lp = el("div", "gt-parts"), bt = inp("315", "numeric", 6), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
     var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
     S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
     tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
@@ -9548,11 +9548,19 @@ html[data-theme="dark"] .gt-part { background: rgba(124,184,255,.16); color: #7c
     function looseN() { return partsL().reduce(function (a, x) { return a + x; }, 0); }
     function cartons() { return (parseInt(pa.value, 10) || 0) * S.boot.perPallet + looseN(); }
     function upd() {
-      pa.value = pa.value.replace(/\D/g, ""); lo.value = lo.value.replace(/[^\d+]/g, "").replace(/\+{2,}/g, "+");
+      pa.value = pa.value.replace(/\D/g, "");
       var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg";
       lp.textContent = ""; partsL().forEach(function (x, i) { lp.appendChild(el("span", "gt-part", "Pallet " + (i + 1) + ": " + x)); });
     }
-    pa.addEventListener("input", upd); lo.addEventListener("input", upd); upd();
+    // two digits make one part pallet: the + is put in by itself (5 cartons is written 05); deleting takes it away again
+    lo.addEventListener("input", function (e) {
+      var del = !!(e && e.inputType && e.inputType.indexOf("delete") === 0), out = [];
+      lo.value.replace(/[^\d+]/g, "").split("+").forEach(function (g) { while (g.length > 2) { out.push(g.slice(0, 2)); g = g.slice(2); } out.push(g); });
+      var v = out.filter(function (g, i) { return g !== "" || i === out.length - 1; }).join("+");
+      if (del) v = v.replace(/\+$/, ""); else if (/\d\d$/.test(v)) v += "+";
+      lo.value = v; upd();
+    });
+    pa.addEventListener("input", upd); upd();
     var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
     // batch: the year digit and 1489 are put in by themselves; only the code in the middle is typed
     var bw = el("div", "gt-batch"); bw.appendChild(el("span", "gt-bfix", String(gNow().getUTCFullYear() % 10))); bw.appendChild(bt); bw.appendChild(el("span", "gt-bfix", S.boot.batchEnd));
