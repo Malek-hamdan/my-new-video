@@ -188,7 +188,7 @@
     }
     body.appendChild(el("p", "muted-p", "Tick who gets notifications and about what. The person who makes a movement is never notified about it. The thank-you is sent at the end of the shift (server time, the same as Accra)."));
     var wrap = el("div", "nt-scroll"), t = el("table", "act-table nt-table"), hd = el("tr");
-    ["Person", "On", "Messages", "Receive", "Transfer", "Approvals", "Stock", "Shift", "Days", "Devices"].forEach(function (h) { hd.appendChild(el("th", null, h)); });
+    ["Person", "On", "Messages", "Receive", "Transfer", "Approvals", "Stock", "Gate", "Shift", "Days", "Devices"].forEach(function (h) { hd.appendChild(el("th", null, h)); });
     var th = el("thead"); th.appendChild(hd); t.appendChild(th);
     var tb = el("tbody");
     (S.people || []).forEach(function (p) { tb.appendChild(personRow(p)); });
@@ -200,15 +200,16 @@
     function save() {
       var days = DAYS.filter(function (d) { return pr["d" + d[0]]; }).map(function (d) { return d[0]; }).sort().join(",");
       err.textContent = "";
-      api("POST", "prefs", { username: p.username, on: pr.on, messages: pr.messages, receive: pr.receive, transfer: pr.transfer, approvals: pr.approvals, stock: pr.stock, shiftStart: pr.shiftStart, shiftEnd: pr.shiftEnd, shiftDays: days })
+      api("POST", "prefs", { username: p.username, on: pr.on, messages: pr.messages, receive: pr.receive, transfer: pr.transfer, approvals: pr.approvals, stock: pr.stock, gate: pr.gate, shiftStart: pr.shiftStart, shiftEnd: pr.shiftEnd, shiftDays: days })
         .then(function (j) { p.prefs = j.prefs; say("Saved: notifications for " + p.name); }, function () { err.textContent = "Not saved. Try again."; });
     }
     String(pr.shiftDays || "").split(",").forEach(function (d) { if (d) pr["d" + d] = true; });
-    var LAB = { on: "On", messages: "Messages", receive: "Receive", transfer: "Transfer", approvals: "Approvals", stock: "Stock" };
-    ["on", "messages", "receive", "transfer", "approvals", "stock"].forEach(function (k) {
+    var LAB = { on: "On", messages: "Messages", receive: "Receive", transfer: "Transfer", approvals: "Approvals", stock: "Stock", gate: "Gate" };
+    ["on", "messages", "receive", "transfer", "approvals", "stock", "gate"].forEach(function (k) {
       var td = el("td", "nt-c"), cb = el("input"); td.setAttribute("data-label", LAB[k]); cb.type = "checkbox"; cb.checked = !!pr[k];
       cb.setAttribute("aria-label", k + " for " + p.name);
       if (k === "approvals" && !p.approver) td.title = "Gets the result of their own requests. Only approvers get Approval Required.";
+      if (k === "gate") td.title = "Trucks loaded and mass powder recorded by security at the gate.";
       cb.addEventListener("change", function () { pr[k] = cb.checked; save(); });
       td.appendChild(cb); tr.appendChild(td);
     });

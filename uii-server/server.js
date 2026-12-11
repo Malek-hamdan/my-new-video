@@ -1179,7 +1179,9 @@ const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/, DAYS_RE = /^([0-6](,[0-6]){0,6})?$/;
 function prefsOf(u) {
   const p = load("notifyprefs").get(u) || {}, acc = load("users").get(u);
   // an administrator is on until they turn it off; everyone else is off until an administrator turns them on
-  return { on: p.on === true || (p.on === undefined && can(acc, "users")), messages: p.messages !== false, receive: p.receive !== false, transfer: p.transfer !== false, approvals: p.approvals !== false, stock: p.stock !== false,
+  return { on: p.on === true || (p.on === undefined && can(acc, "users")), messages: p.messages !== false,
+    // gate: gate log entries (the administrator, and whoever is ticked)
+    gate: p.gate === true || (p.gate === undefined && can(acc, "users")), receive: p.receive !== false, transfer: p.transfer !== false, approvals: p.approvals !== false, stock: p.stock !== false,
     shiftStart: HM_RE.test(p.shiftStart || "") ? p.shiftStart : "", shiftEnd: HM_RE.test(p.shiftEnd || "") ? p.shiftEnd : "", shiftDays: DAYS_RE.test(p.shiftDays || "") ? p.shiftDays || "" : "" };
 }
 function notifyPeople(cat, exclude, also) {
@@ -1327,6 +1329,8 @@ const GATE_PRODUCTS = ["Shrimp", "Dedede", "Tablet", "Chicken", "Other"];
 const GATE_PER_PALLET = 65, GATE_CARTON_KG = 14.4;     // cartons on one pallet, kg of one carton
 const GATE_MAIN = ["receive", "transfer", "edit", "editRef", "delete", "order", "export", "backup", "activity", "users", "approve", "fixQty"];
 function gateDay(ts) { return new Date(ts).toISOString().slice(0, 10); }
+// a new gate entry: to everyone ticked for Gate (not the guard who made it)
+function gateNotify(payload, from) { try { notifyAll(notifyPeople("gate", new Set([from])), payload, "high"); } catch (e) { console.error("[notify] " + e.message); } }
 async function handleGate(req, res, me, url, p) {
   const admin = can(me, "users"), guard = can(me, "security"), sub = p.slice("/api/gate".length).replace(/^\//, "");
   const bad = c => send(res, c || 400, { code: c === 403 ? "not_granted" : c === 404 ? "not_found" : c === 429 ? "rate_limited" : "invalid_argument" });
@@ -1358,10 +1362,15 @@ async function handleGate(req, res, me, url, p) {
       if (!t || GATE_PRODUCTS.indexOf(b.product) < 0 || pallets === null || loose === null || pallets > 1000 || loose > 100000 || !(pallets + loose)) return bad();
       const cartons = pallets * GATE_PER_PALLET + loose, kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
       commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, pallets, loose, cartons, kg }, who));
+      gateNotify({ title: "Truck Loaded \u2013 " + t.truck, body: b.product + " \u00B7 " + pallets + (pallets === 1 ? " pallet" : " pallets") + (loose ? " + " + loose + " loose" : "") + " \u00B7 " + cartons.toLocaleString("en-US") + " cartons\n" +
+        kg.toLocaleString("en-US") + " kg \u00B7 " + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
     } else {
       const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40);
       if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null) return bad();
-      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total: Math.round(bags * kg * 100) / 100, batch }, who));
+      const total = Math.round(bags * kg * 100) / 100;
+      commit("gatemass", id, Object.assign({ ts, day: gateDay(ts), bags, kg, total, batch }, who));
+      gateNotify({ title: "Mass Powder \u2013 " + total.toLocaleString("en-US") + " kg", body: bags + (bags === 1 ? " bag" : " bags") + " \u00D7 " + kg + " kg" + (batch ? " \u00B7 Batch " + batch : "") +
+        "\nby " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
     }
     audit(me, sub === "load" ? "gateloads" : "gatemass", id, "add");
     return send(res, 200, { ok: true, id, ts });
@@ -1447,6 +1456,7 @@ async function handleNotify(req, res, me, url, p) {
     const v = {};
     for (const f of ["on", "receive", "transfer", "approvals", "stock"]) { if (typeof b[f] !== "boolean") return bad(); v[f] = b[f]; }
     v.messages = typeof b.messages === "boolean" ? b.messages : prefsOf(b.username).messages;
+    v.gate = typeof b.gate === "boolean" ? b.gate : prefsOf(b.username).gate;
     for (const f of ["shiftStart", "shiftEnd"]) { const x = String(b[f] || ""); if (x && !HM_RE.test(x)) return bad(); v[f] = x; }
     const days = String(b.shiftDays || ""); if (!DAYS_RE.test(days)) return bad(); v.shiftDays = days;
     commit("notifyprefs", b.username, Object.assign(v, { by: me.username, at: Date.now() }));
