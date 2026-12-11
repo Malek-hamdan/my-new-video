@@ -21,7 +21,7 @@
   function dayLong(d) { return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
   function today() { return gNow().toISOString().slice(0, 10); }
   function load() {
-    return api("GET", "day" + (S.v.admin && S.day ? "?d=" + S.day : "")).then(function (j) { S.off = j.now - Date.now(); S.data = j; if (j.trucks) S.boot.trucks = j.trucks; render(); }, function () { render("Could not load. Check the connection."); });
+    return api("GET", "day" + (S.v.admin && S.day ? "?d=" + S.day : "")).then(function (j) { S.off = j.now - Date.now(); S.data = j; if (j.trucks) S.boot.trucks = j.trucks; if (j.wa !== undefined) S.boot.wa = j.wa; render(); }, function () { render("Could not load. Check the connection."); });
   }
   function field(lab, input) { var w = el("div", "gt-f"); w.appendChild(el("label", null, lab)); w.appendChild(input); return w; }
   function inp(ph, mode, max) { var i = el("input", "gt-in"); i.placeholder = ph || ""; if (mode) i.inputMode = mode; if (max) i.maxLength = max; i.autocomplete = "off"; return i; }
@@ -56,6 +56,12 @@
         l.appendChild(el("div", "gt-mu", num(x.kg) + " kg")); }
       it.appendChild(l);
       var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", num(x.cartons) + " ctn"));
+      var waRow = null;
+      if (S.boot.wa) {
+        // WhatsApp opens on the set number with the message written; the guard only presses Send
+        var wa = el("a", "gt-wa", "Send on WhatsApp"); wa.href = "https://wa.me/" + S.boot.wa + "?text=" + encodeURIComponent(waText(x)); wa.target = "_blank"; wa.rel = "noopener";
+        waRow = wa;
+      }
       if (S.v.admin) {
         var del = el("button", "gt-del", "Delete"); del.type = "button";
         del.addEventListener("click", function () {
@@ -64,10 +70,31 @@
         });
         r.appendChild(del);
       }
-      it.appendChild(r); card.appendChild(it);
+      it.appendChild(r); if (S.boot.wa && waRow) it.appendChild(waRow); card.appendChild(it);
     });
     host.appendChild(card);
-    if (S.v.admin) host.appendChild(truckCard());
+    if (S.v.admin) { host.appendChild(waCard()); host.appendChild(truckCard()); }
+  }
+  // the message sent on WhatsApp for one loading
+  function waText(x) {
+    var t = new Date(x.ts), out = ["UII \u2013 Truck Loaded", "Truck: " + x.truck + (x.driver ? " (" + x.driver + ")" : ""), "Date: " + dayLong(t) + ", " + hm(t)];
+    if (x.lines && x.lines.length) x.lines.forEach(function (ln) { out.push((ln.product ? ln.product + " \u00B7 " : "") + "Batch " + ln.batch + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join("")); });
+    else out.push((x.product || "") + (x.batch ? " \u00B7 Batch " + x.batch : "") + ": " + num(x.pallets || 0) + " pallets" + (x.parts || []).map(function (p) { return " + " + num(p); }).join(""));
+    out.push("Total: " + num(x.cartons) + " cartons \u00B7 " + num(x.kg) + " kg"); out.push("By: " + x.name);
+    return out.join("\n");
+  }
+  // the administrator: the WhatsApp number loadings are sent to
+  function waCard() {
+    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "WhatsApp number"));
+    c.appendChild(el("p", "gt-mu", S.boot.wa ? "Each loading has a Send on WhatsApp button that opens this number with the message written." : "Not set: the Send on WhatsApp button does not show yet."));
+    var n = inp("e.g. 233241234567", "tel", 20), msg = el("p", "gt-err"); n.value = S.boot.wa || "";
+    var row = el("div", "gt-row"); row.appendChild(field("Number with country code (no + or 0 in front)", n)); c.appendChild(row);
+    var b = saveBtn("Save number", function () {
+      b.disabled = true; msg.textContent = "";
+      api("POST", "whatsapp", { number: n.value }).then(function (j) { S.boot.wa = j.wa; say(j.wa ? "WhatsApp number saved" : "WhatsApp number removed"); render(); },
+        function () { b.disabled = false; msg.textContent = "Write the number with the country code, e.g. 233241234567."; });
+    });
+    b.classList.add("gt-save2"); c.appendChild(b); c.appendChild(msg); return c;
   }
   // the administrator's list of trucks (the guard picks from it)
   function truckCard() {

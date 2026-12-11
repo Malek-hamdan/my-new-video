@@ -68,3 +68,7 @@ html[data-theme="dark"] .gt-part { background: rgba(124,184,255,.16); color: #7c
 .gt-bl-h .gt-del { margin-left: auto; }
 .gt-more { width: 100%; min-height: 44px; margin-bottom: 12px; border: 1px dashed #0f4c81; border-radius: 12px; background: transparent; color: #0f4c81; font: inherit; font-weight: 700; cursor: pointer; }
 html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #7cb8ff; border-color: #7cb8ff; }
+.gt-wa { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 12px; border-radius: 10px; background: #25d366; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.gt-wa:active { filter: brightness(.92); }
+.gt-it { flex-wrap: wrap; }
+.gt-it > .gt-wa { flex: 1 0 100%; min-height: 46px; font-size: 15px; }

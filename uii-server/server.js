@@ -1338,20 +1338,22 @@ async function handleGate(req, res, me, url, p) {
   const admin = can(me, "users"), guard = can(me, "security"), sub = p.slice("/api/gate".length).replace(/^\//, "");
   const bad = c => send(res, c || 400, { code: c === 403 ? "not_granted" : c === 404 ? "not_found" : c === 429 ? "rate_limited" : "invalid_argument" });
   if (!admin && !guard) return bad(403);
-  if (["gateloads", "gatemass", "gatetrucks"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  if (["gateloads", "gatemass", "gatetrucks", "gatesettings"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  // the WhatsApp number each loading is sent to (set by the administrator; digits only, with the country code)
+  const waNumber = () => String((load("gatesettings").get("whatsapp") || {}).number || "");
   const trucks = () => Array.from(load("gatetrucks")).map(([id, x]) => ({ id, truck: x.truck, owner: x.owner })).sort((a, b) => a.owner.localeCompare(b.owner));
   const body = async () => { const b = await readBody(req, 4096); return b && typeof b === "object" && !Array.isArray(b) ? b : null; };
   const txt = (v, max) => { const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""; return t.length <= max && !/[\u0000-\u001f]/.test(t) ? t : null; };
   const who = { by: me.username, name: me.name || me.username };
   if (sub === "boot" && req.method === "GET") {
     // a guard with no other work sees only the gate screen
-    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS, trucks: trucks(), perPallet: GATE_PER_PALLET, cartonKg: GATE_CARTON_KG, batchEnd: GATE_BATCH_END });
+    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS, trucks: trucks(), wa: waNumber(), perPallet: GATE_PER_PALLET, cartonKg: GATE_CARTON_KG, batchEnd: GATE_BATCH_END });
   }
   if (sub === "day" && req.method === "GET") {
     const today = gateDay(Date.now()), want = String(url.searchParams.get("d") || today);
     const day = admin && /^\d{4}-\d{2}-\d{2}$/.test(want) ? want : today;
     const pick = c => Array.from(load(c)).filter(([, x]) => x.day === day).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => b.ts - a.ts);
-    return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass"), trucks: trucks() });
+    return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass"), trucks: trucks(), wa: waNumber() });
   }
   if (sub === "load" && req.method === "POST") {
     if (!guard && !admin) return bad(403);
@@ -1384,6 +1386,13 @@ async function handleGate(req, res, me, url, p) {
       "\n" + t.owner + " \u00B7 by " + firstName(who.name) + " at " + new Date(ts).toISOString().slice(11, 16), tag: "gate-" + id }, me.username);
     audit(me, "gateloads", id, "add");
     return send(res, 200, { ok: true, id, ts });
+  }
+  if (sub === "whatsapp" && req.method === "POST") {
+    if (!admin) return bad(403);
+    const b = await body(); const n = b && typeof b.number === "string" ? b.number.replace(/[\s()+-]/g, "") : null;
+    if (n === null || (n !== "" && !/^\d{8,15}$/.test(n))) return bad();
+    commit("gatesettings", "whatsapp", { number: n, by: me.username, at: Date.now() }); audit(me, "gatesettings", "whatsapp", n ? "set" : "cleared");
+    return send(res, 200, { ok: true, wa: n });
   }
   // the trucks the guard picks from: the administrator keeps the list
   if (sub === "trucks" && req.method === "GET") return send(res, 200, { trucks: trucks() });
