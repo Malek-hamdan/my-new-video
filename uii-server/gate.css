@@ -1,5 +1,5 @@
 /* ---- Gate log (security guard) ---- */
-body.gate-only > *:not(#gateScreen):not(script):not(style):not(.status):not(#status) { display: none !important; }
+body.gate-only > *:not(#gateScreen):not(.imp-bar):not(script):not(style):not(.status):not(#status) { display: none !important; }
 .gt-screen { min-height: 100vh; background: var(--bg, #f3f5f8); color: var(--text); }
 .gt-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: #0f4c81; color: #fff; }
 .gt-top b { display: block; font-size: 22px; }
@@ -54,3 +54,5 @@ html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
 .gt-bfix { display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--border); background: var(--bg, #f3f5f8); color: var(--muted); font-weight: 700; font-size: 16px; }
 .gt-bfix:first-child { border-radius: 10px 0 0 10px; border-right: 0; }
 .gt-bfix:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
+.gt-paste { min-height: 110px; margin-bottom: 10px; font-family: inherit; }
+.gt-h3b { margin-top: 16px !important; }

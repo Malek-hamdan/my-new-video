@@ -167,7 +167,14 @@
     gateEl.hidden = !!me;
     document.body.classList.toggle("gated", !me);
     applyPerms();
+    // other parts of the page (the gate screen) follow the account open in the page
+    try { window.dispatchEvent(new Event("uii-user")); } catch (e) {}
   }
+  window.uiiPageUser = function () {
+    if (!me) return null;
+    var a = actingAdmin();
+    return { username: me.username, name: me.name || me.username, perms: me.perms || {}, acting: a ? (a.name || a.username) : "" };
+  };
 
   // ---- sign in and out ----
   document.getElementById("gateForm").addEventListener("submit", function (e) {

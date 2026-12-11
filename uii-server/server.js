@@ -1351,7 +1351,7 @@ async function handleGate(req, res, me, url, p) {
     const today = gateDay(Date.now()), want = String(url.searchParams.get("d") || today);
     const day = admin && /^\d{4}-\d{2}-\d{2}$/.test(want) ? want : today;
     const pick = c => Array.from(load(c)).filter(([, x]) => x.day === day).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => b.ts - a.ts);
-    return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass") });
+    return send(res, 200, { now: Date.now(), day, loads: pick("gateloads"), mass: pick("gatemass"), trucks: trucks() });
   }
   if ((sub === "load" || sub === "mass") && req.method === "POST") {
     if (!guard && !admin) return bad(403);
