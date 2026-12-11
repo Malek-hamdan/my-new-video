@@ -1880,6 +1880,11 @@ body.gate-only > *:not(#gateScreen):not(script):not(style):not(.status):not(#sta
 .gt-dhead strong { font-size: 20px; }
 html[data-theme="dark"] .gt-v { color: #7cb8ff; }
 html[data-theme="dark"] .gt-tot { background: rgba(6,118,71,.18); border-color: #067647; color: #6fdc9d; }
+.gt-own { margin-top: 6px; font-size: 15px; font-weight: 700; color: #0f4c81; }
+.gt-own:empty { display: none; }
+html[data-theme="dark"] .gt-own { color: #7cb8ff; }
+.gt-save2 { background: transparent; color: #0f4c81; border: 1px solid #0f4c81; }
+html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
 </style>
 </head>
 <body>
@@ -9467,21 +9472,49 @@ html[data-theme="dark"] .gt-tot { background: rgba(6,118,71,.18); border-color: 
       it.appendChild(r); card.appendChild(it);
     });
     host.appendChild(card);
+    if (S.boot.admin && S.tab === "load") host.appendChild(truckCard());
+  }
+  // the administrator's list of trucks (the guard picks from it)
+  function truckCard() {
+    var c = el("div", "gt-card"); c.appendChild(el("h3", null, "Trucks"));
+    if (!S.boot.trucks.length) c.appendChild(el("p", "gt-mu", "No trucks yet. Add them below."));
+    S.boot.trucks.forEach(function (t) {
+      var it = el("div", "gt-it"), l = el("div"); l.appendChild(el("b", null, t.truck)); l.appendChild(el("div", "gt-mu", t.owner)); it.appendChild(l);
+      var del = el("button", "gt-del", "Remove"); del.type = "button";
+      del.addEventListener("click", function () {
+        if (!window.confirm("Remove " + t.truck + " (" + t.owner + ") from the list? Its past loadings stay.")) return;
+        api("POST", "truck-del", { id: t.id }).then(function (j) { S.boot.trucks = j.trucks; render(); }, function () { say("Not removed. Try again.", "error"); });
+      });
+      var r = el("div", "gt-r"); r.appendChild(del); it.appendChild(r); c.appendChild(it);
+    });
+    var pl = inp("e.g. GT-9385", "", 30), ow = inp("e.g. Moses", "", 60), msg = el("p", "gt-err");
+    var row = el("div", "gt-row gt-add"); row.appendChild(field("Truck number", pl)); row.appendChild(field("Owner", ow)); c.appendChild(row);
+    var b = saveBtn("Add truck", function () {
+      msg.textContent = "";
+      if (!pl.value.trim() || !ow.value.trim()) { msg.textContent = "Write the truck number and its owner."; return; }
+      b.disabled = true;
+      api("POST", "truck", { truck: pl.value, owner: ow.value }).then(function (j) { S.boot.trucks = j.trucks; say("Truck added"); render(); },
+        function (e) { b.disabled = false; msg.textContent = e && e.status === 409 ? "That truck is already in the list." : "Not added. Try again."; });
+    });
+    b.classList.add("gt-save2"); c.appendChild(b); c.appendChild(msg); return c;
   }
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
   function loadForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = inp("e.g. GR 4521-22", "", 30), dr = inp("Name", "", 60), pr = el("select", "gt-in"), ct = inp("0", "numeric", 6), msg = el("p", "gt-err");
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), ct = inp("0", "numeric", 6), msg = el("p", "gt-err");
+    var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
+    S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
+    tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
     S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
     ct.addEventListener("input", function () { ct.value = ct.value.replace(/\D/g, ""); });
-    var r1 = el("div", "gt-row"); r1.appendChild(field("Truck number", tr)); r1.appendChild(field("Driver", dr)); c.appendChild(r1);
+    var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
     var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Cartons", ct)); c.appendChild(r2);
     var b = saveBtn("Save loading", function () {
       msg.textContent = "";
-      if (!tr.value.trim()) { msg.textContent = "Write the truck number."; tr.focus(); return; }
+      if (!tr.value) { msg.textContent = "Choose the truck."; tr.focus(); return; }
       if (!(parseInt(ct.value, 10) > 0)) { msg.textContent = "Write the number of cartons."; ct.focus(); return; }
       b.disabled = true;
-      api("POST", "load", { truck: tr.value, driver: dr.value, product: pr.value, cartons: parseInt(ct.value, 10) }).then(function () {
+      api("POST", "load", { truckId: tr.value, product: pr.value, cartons: parseInt(ct.value, 10) }).then(function () {
         say("Loading saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
     });

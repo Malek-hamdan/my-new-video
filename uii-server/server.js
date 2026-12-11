@@ -1330,13 +1330,14 @@ async function handleGate(req, res, me, url, p) {
   const admin = can(me, "users"), guard = can(me, "security"), sub = p.slice("/api/gate".length).replace(/^\//, "");
   const bad = c => send(res, c || 400, { code: c === 403 ? "not_granted" : c === 404 ? "not_found" : c === 429 ? "rate_limited" : "invalid_argument" });
   if (!admin && !guard) return bad(403);
-  if (["gateloads", "gatemass"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  if (["gateloads", "gatemass", "gatetrucks"].some(isBroken)) return send(res, 503, { code: "unavailable" });
+  const trucks = () => Array.from(load("gatetrucks")).map(([id, x]) => ({ id, truck: x.truck, owner: x.owner })).sort((a, b) => a.owner.localeCompare(b.owner));
   const body = async () => { const b = await readBody(req, 4096); return b && typeof b === "object" && !Array.isArray(b) ? b : null; };
   const txt = (v, max) => { const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""; return t.length <= max && !/[\u0000-\u001f]/.test(t) ? t : null; };
   const who = { by: me.username, name: me.name || me.username };
   if (sub === "boot" && req.method === "GET") {
     // a guard with no other work sees only the gate screen
-    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS });
+    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS, trucks: trucks() });
   }
   if (sub === "day" && req.method === "GET") {
     const today = gateDay(Date.now()), want = String(url.searchParams.get("d") || today);
@@ -1350,9 +1351,10 @@ async function handleGate(req, res, me, url, p) {
     const b = await body(); if (!b) return bad();
     const ts = Date.now(), id = "g" + ts.toString(36) + crypto.randomBytes(3).toString("hex");
     if (sub === "load") {
-      const truck = txt(b.truck, 30), driver = txt(b.driver, 60), cartons = wholeNum(b.cartons);
-      if (!truck || driver === null || GATE_PRODUCTS.indexOf(b.product) < 0 || !cartons || cartons > 100000) return bad();
-      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck, driver, product: b.product, cartons }, who));
+      // the truck is picked from the administrator's list; its owner comes with it
+      const t = load("gatetrucks").get(String(b.truckId || "")), cartons = wholeNum(b.cartons);
+      if (!t || GATE_PRODUCTS.indexOf(b.product) < 0 || !cartons || cartons > 100000) return bad();
+      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, cartons }, who));
     } else {
       const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40);
       if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null) return bad();
@@ -1360,6 +1362,25 @@ async function handleGate(req, res, me, url, p) {
     }
     audit(me, sub === "load" ? "gateloads" : "gatemass", id, "add");
     return send(res, 200, { ok: true, id, ts });
+  }
+  // the trucks the guard picks from: the administrator keeps the list
+  if (sub === "trucks" && req.method === "GET") return send(res, 200, { trucks: trucks() });
+  if (sub === "truck" && req.method === "POST") {
+    if (!admin) return bad(403);
+    const b = await body(); const truck = b && txt(b.truck, 30), owner = b && txt(b.owner, 60);
+    if (!truck || !owner) return bad();
+    if (trucks().some(x => x.truck.toLowerCase() === truck.toLowerCase())) return send(res, 409, { code: "exists" });
+    if (load("gatetrucks").size >= 200) return bad(429);
+    const id = "t" + crypto.randomBytes(6).toString("hex");
+    commit("gatetrucks", id, { truck, owner, by: me.username, at: Date.now() }); audit(me, "gatetrucks", id, "add");
+    return send(res, 200, { ok: true, trucks: trucks() });
+  }
+  if (sub === "truck-del" && req.method === "POST") {
+    if (!admin) return bad(403);
+    const b = await body(); const id = b && typeof b.id === "string" ? b.id : "";
+    if (!load("gatetrucks").get(id)) return bad(404);
+    commit("gatetrucks", id); audit(me, "gatetrucks", id, "delete");
+    return send(res, 200, { ok: true, trucks: trucks() });
   }
   if (sub === "del" && req.method === "POST") {
     if (!admin) return bad(403);
