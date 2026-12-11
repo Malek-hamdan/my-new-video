@@ -1,0 +1,53 @@
+/* Notifications window (server page only) */
+.nt-btn[hidden], #usersNtBtn[hidden] { display: none !important; }
+.nt-card { max-width: 1100px; }
+.nt-body h4 { margin: 16px 0 6px; }
+.nt-state { font-weight: 700; margin: 4px 0 8px; }
+.nt-msg { min-height: 1.2em; margin: 6px 0 0; color: var(--muted, #667085); }
+.nt-early { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-weight: 600; }
+.nt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.nt-table td, .nt-table th { white-space: nowrap; vertical-align: middle; }
+.nt-table .nt-c { text-align: center; }
+.nt-table input[type=checkbox] { width: 18px; height: 18px; }
+.nt-shift input[type=time] { width: 7.2em; padding: 4px 6px; border: 1px solid var(--border, #d0d5dd); border-radius: 6px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.nt-days label { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; font-size: 13px; }
+@media print { #ntBtn, #ntDlg { display: none !important; } }
+
+/* on a phone each person is a small card: every tick has its label, the label on the left, the tick on the right */
+@media (max-width: 760px) {
+  .nt-table, .nt-table tbody, .nt-table tr, .nt-table td { display: block; width: 100%; }
+  .nt-table thead { display: none; }
+  .nt-table tr { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 12px; }
+  .nt-table td { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border: 0; white-space: normal; }
+  .nt-table td::before { content: attr(data-label); flex: none; min-width: 84px; color: var(--muted, #667085); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .nt-table td.who { display: block !important; padding-bottom: 6px; border-bottom: 1px solid var(--border, #e4e7ec); margin-bottom: 4px; }
+  .nt-table td.who::before { display: none; }
+  .nt-table td.nt-c { text-align: left; }
+  .nt-table td.nt-c input[type=checkbox] { margin-left: auto; width: 24px; height: 24px; }
+  .nt-table td.nt-shift { justify-content: flex-start; flex-wrap: wrap; }
+  .nt-table td.nt-days { flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; }
+  .nt-table td.nt-days::before { width: 100%; }
+}
+
+/* the administrator's own notification: a line, who gets it, Send */
+.nt-ann { margin-bottom: 14px; }
+.nt-ann-text { width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface, transparent); color: var(--text); font: inherit; resize: vertical; }
+.nt-ann-who { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; font-size: 14px; }
+.nt-ann-who label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.nt-ann-all { font-weight: 700; }
+.nt-ann .dlg-actions { align-items: center; gap: 12px; }
+.nt-ann-n { margin: 0; }
+.nt-ann-when, .nt-ann-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 4px; font-size: 14px; }
+.nt-ann-when label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.nt-ann-when input[type=time] { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
+.nt-ann-lab { font-weight: 700; color: var(--muted); }
+.nt-sched { display: grid; gap: 8px; margin-bottom: 12px; }
+.nt-sched-it { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.nt-sched-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.nt-sched-top b { font-size: 16px; color: var(--text); }
+.nt-sched-del { margin-left: auto; padding: 4px 10px; font-size: 12px; }
+.nt-sched-tx { margin-top: 4px; font-size: 15px; }
+.nt-ann-ampm { font-size: 15px; }
+.nt-ann-clock { margin: 2px 0 6px; font-size: 13px; }
+.nt-clr { margin-left: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: #b42318; font: inherit; font-size: 12px; cursor: pointer; }
+.nt-clr[hidden] { display: none; }
