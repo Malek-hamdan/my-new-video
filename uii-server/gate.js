@@ -49,14 +49,16 @@
     var list = S.tab === "load" ? j.loads : j.mass, sum = el("div", "gt-sum");
     function tile(v, l) { var t = el("div"); t.appendChild(el("b", null, v)); t.appendChild(el("span", null, l)); sum.appendChild(t); }
     var when = isToday ? " today" : "";
-    if (S.tab === "load") { tile(String(list.length), (list.length === 1 ? "truck" : "trucks") + when); tile(num(list.reduce(function (a, x) { return a + x.cartons; }, 0)), "cartons" + when); }
+    if (S.tab === "load") { tile(String(list.length), (list.length === 1 ? "truck" : "trucks") + when); tile(num(list.reduce(function (a, x) { return a + (x.pallets || 0); }, 0)), "pallets" + when);
+      tile(num(list.reduce(function (a, x) { return a + x.cartons; }, 0)), "cartons" + when); tile(num(Math.round(list.reduce(function (a, x) { return a + (x.kg || 0); }, 0) / 10) / 100) + " t", "weight" + when); }
     else { tile(String(list.length), (list.length === 1 ? "delivery" : "deliveries") + when); tile(num(list.reduce(function (a, x) { return a + x.total; }, 0)) + " kg", "total" + when); }
     host.appendChild(sum);
     var card = el("div", "gt-card"); card.appendChild(el("h3", null, isToday ? "Today" : dayLong(new Date(S.day + "T12:00:00Z"))));
     if (!list.length) card.appendChild(el("p", "gt-mu", "Nothing recorded."));
     list.forEach(function (x) {
       var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
-      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " · " + x.product)); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " · " + x.driver : "") + " · by " + x.name)); }
+      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product)); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
+        if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") + (x.loose ? " + " + num(x.loose) + " loose" : "") + " \u00B7 " + num(x.kg) + " kg")); }
       else { l.appendChild(el("b", null, num(x.bags) + (x.bags === 1 ? " bag" : " bags") + " × " + num(x.kg) + " kg")); l.appendChild(el("div", "gt-mu", hm(t) + (x.batch ? " · " + x.batch : "") + " · by " + x.name)); }
       it.appendChild(l);
       var r = el("div", "gt-r"); r.appendChild(el("span", "gt-v", S.tab === "load" ? num(x.cartons) + " ctn" : num(x.total) + " kg"));
@@ -100,20 +102,24 @@
   function saveBtn(label, go) { var b = el("button", "gt-save", label); b.type = "button"; b.addEventListener("click", go); return b; }
   function loadForm() {
     var c = el("div", "gt-card"); c.appendChild(el("h3", null, "New loading"));
-    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), ct = inp("0", "numeric", 6), msg = el("p", "gt-err");
+    var tr = el("select", "gt-in"), ow = el("div", "gt-own", ""), pr = el("select", "gt-in"), pa = inp("0", "numeric", 4), lo = inp("0", "numeric", 5), calc = el("div", "gt-tot"), msg = el("p", "gt-err");
     var t0 = el("option", null, S.boot.trucks.length ? "Choose the truck" : "No trucks yet"); t0.value = ""; tr.appendChild(t0);
     S.boot.trucks.forEach(function (t) { var o = el("option", null, t.truck + " \u00B7 " + t.owner); o.value = t.id; tr.appendChild(o); });
     tr.addEventListener("change", function () { var t = S.boot.trucks.filter(function (x) { return x.id === tr.value; })[0]; ow.textContent = t ? "Owner: " + t.owner : ""; });
     S.boot.products.forEach(function (p) { var o = el("option", null, p); o.value = p; pr.appendChild(o); });
-    ct.addEventListener("input", function () { ct.value = ct.value.replace(/\D/g, ""); });
+    function cartons() { return (parseInt(pa.value, 10) || 0) * S.boot.perPallet + (parseInt(lo.value, 10) || 0); }
+    function upd() { pa.value = pa.value.replace(/\D/g, ""); lo.value = lo.value.replace(/\D/g, ""); var c = cartons(); calc.textContent = num(c) + " cartons \u00B7 " + num(Math.round(c * S.boot.cartonKg * 100) / 100) + " kg"; }
+    pa.addEventListener("input", upd); lo.addEventListener("input", upd); upd();
     var r1 = el("div", "gt-row"), tf = field("Truck", tr); tf.appendChild(ow); r1.appendChild(tf); c.appendChild(r1);
-    var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); r2.appendChild(field("Cartons", ct)); c.appendChild(r2);
+    var r2 = el("div", "gt-row"); r2.appendChild(field("Product", pr)); c.appendChild(r2);
+    var r3 = el("div", "gt-row"); r3.appendChild(field("Pallets (" + S.boot.perPallet + " cartons)", pa)); r3.appendChild(field("Loose cartons", lo)); c.appendChild(r3);
+    var r4 = el("div", "gt-row"); r4.appendChild(field("Total (" + S.boot.cartonKg + " kg a carton)", calc)); c.appendChild(r4);
     var b = saveBtn("Save loading", function () {
       msg.textContent = "";
       if (!tr.value) { msg.textContent = "Choose the truck."; tr.focus(); return; }
-      if (!(parseInt(ct.value, 10) > 0)) { msg.textContent = "Write the number of cartons."; ct.focus(); return; }
+      if (!(cartons() > 0)) { msg.textContent = "Write the number of pallets (or loose cartons)."; pa.focus(); return; }
       b.disabled = true;
-      api("POST", "load", { truckId: tr.value, product: pr.value, cartons: parseInt(ct.value, 10) }).then(function () {
+      api("POST", "load", { truckId: tr.value, product: pr.value, pallets: parseInt(pa.value, 10) || 0, loose: parseInt(lo.value, 10) || 0 }).then(function () {
         say("Loading saved"); load();
       }, function () { b.disabled = false; msg.textContent = "Not saved. Check the connection and try again."; });
     });

@@ -1324,6 +1324,7 @@ function shiftTick(nowMs) {
 // Kept only on the server (not in /api/c). The time is the server's (Ghana time, the same as UTC) at the moment of saving,
 // so nobody can put in another time. The guard sees today only; the administrator sees any day and may delete an entry.
 const GATE_PRODUCTS = ["Shrimp", "Dedede", "Tablet", "Chicken", "Other"];
+const GATE_PER_PALLET = 65, GATE_CARTON_KG = 14.4;     // cartons on one pallet, kg of one carton
 const GATE_MAIN = ["receive", "transfer", "edit", "editRef", "delete", "order", "export", "backup", "activity", "users", "approve", "fixQty"];
 function gateDay(ts) { return new Date(ts).toISOString().slice(0, 10); }
 async function handleGate(req, res, me, url, p) {
@@ -1337,7 +1338,7 @@ async function handleGate(req, res, me, url, p) {
   const who = { by: me.username, name: me.name || me.username };
   if (sub === "boot" && req.method === "GET") {
     // a guard with no other work sees only the gate screen
-    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS, trucks: trucks() });
+    return send(res, 200, { admin, guard, only: guard && !admin && !GATE_MAIN.some(k => can(me, k)), name: me.name || me.username, now: Date.now(), products: GATE_PRODUCTS, trucks: trucks(), perPallet: GATE_PER_PALLET, cartonKg: GATE_CARTON_KG });
   }
   if (sub === "day" && req.method === "GET") {
     const today = gateDay(Date.now()), want = String(url.searchParams.get("d") || today);
@@ -1352,9 +1353,11 @@ async function handleGate(req, res, me, url, p) {
     const ts = Date.now(), id = "g" + ts.toString(36) + crypto.randomBytes(3).toString("hex");
     if (sub === "load") {
       // the truck is picked from the administrator's list; its owner comes with it
-      const t = load("gatetrucks").get(String(b.truckId || "")), cartons = wholeNum(b.cartons);
-      if (!t || GATE_PRODUCTS.indexOf(b.product) < 0 || !cartons || cartons > 100000) return bad();
-      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, cartons }, who));
+      // pallets (65 cartons each) and loose cartons; the cartons and the weight are worked out here
+      const t = load("gatetrucks").get(String(b.truckId || "")), pallets = wholeNum(norm(b.pallets) === "" ? 0 : b.pallets), loose = wholeNum(norm(b.loose) === "" ? 0 : b.loose);
+      if (!t || GATE_PRODUCTS.indexOf(b.product) < 0 || pallets === null || loose === null || pallets > 1000 || loose > 100000 || !(pallets + loose)) return bad();
+      const cartons = pallets * GATE_PER_PALLET + loose, kg = Math.round(cartons * GATE_CARTON_KG * 100) / 100;
+      commit("gateloads", id, Object.assign({ ts, day: gateDay(ts), truck: t.truck, driver: t.owner, product: b.product, pallets, loose, cartons, kg }, who));
     } else {
       const bags = wholeNum(b.bags), kg = Number(b.kg), batch = txt(b.batch, 40);
       if (!bags || bags > 10000 || !(kg > 0 && kg <= 1000) || Math.abs(Math.round(kg * 100) - kg * 100) > 1e-6 || batch === null) return bad();

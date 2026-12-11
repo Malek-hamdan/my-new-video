@@ -47,3 +47,5 @@ html[data-theme="dark"] .gt-tot { background: rgba(6,118,71,.18); border-color: 
 html[data-theme="dark"] .gt-own { color: #7cb8ff; }
 .gt-save2 { background: transparent; color: #0f4c81; border: 1px solid #0f4c81; }
 html[data-theme="dark"] .gt-save2 { color: #7cb8ff; border-color: #7cb8ff; }
+.gt-sum { flex-wrap: wrap; }
+.gt-sum > div { min-width: calc(50% - 4px); box-sizing: border-box; }
