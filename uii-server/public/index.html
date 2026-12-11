@@ -9492,8 +9492,8 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
     if (!list.length) card.appendChild(el("p", "gt-mu", "Nothing recorded."));
     list.forEach(function (x) {
       var it = el("div", "gt-it"), l = el("div"), t = new Date(x.ts);
-      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product + (x.batch && !(x.lines && x.lines.length) ? " \u00B7 Batch " + x.batch : ""))); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
-        if (x.lines && x.lines.length) x.lines.forEach(function (ln) { l.appendChild(el("div", "gt-mu", (ln.product ? ln.product + " \u00B7 " : "") + ln.batch + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join(""))); });
+      if (S.tab === "load") { l.appendChild(el("b", null, x.truck + " \u00B7 " + x.product + (x.batch && !(x.lines && x.lines.length) ? " \u00B7 Batch " + bt(x.batch) : ""))); l.appendChild(el("div", "gt-mu", hm(t) + (x.driver ? " \u00B7 " + x.driver : "") + " \u00B7 by " + x.name));
+        if (x.lines && x.lines.length) x.lines.forEach(function (ln) { l.appendChild(el("div", "gt-mu", (ln.product ? ln.product + " \u00B7 " : "") + bt(ln.batch) + ": " + num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + ln.parts.map(function (p) { return " + " + num(p); }).join(""))); });
         else if (x.pallets != null) l.appendChild(el("div", "gt-mu", num(x.pallets) + (x.pallets === 1 ? " pallet" : " pallets") + (x.parts && x.parts.length ? x.parts.map(function (p) { return " + " + num(p); }).join("") : x.loose ? " + " + num(x.loose) + " loose" : "")));
         l.appendChild(el("div", "gt-mu", num(x.kg) + " kg")); }
       it.appendChild(l);
@@ -9518,6 +9518,8 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
     if (S.v.admin) { host.appendChild(waCard()); host.appendChild(truckCard()); }
   }
   // the message sent on WhatsApp for one loading
+  // a batch shows as one number: 63151489 (older entries were saved as 6315 1489)
+  function bt(b) { return String(b || "").replace(/(\d) (\d)/g, "$1$2"); }
   function waText(x) {
     // WhatsApp shows *text* in bold; one block for the truck, one for each batch, one for the totals
     var t = new Date(x.ts), out = ["*UII – TRUCK LOADED*", "", "*Date:* " + dayLong(t) + ", " + hm(t), "*Truck:* " + x.truck];
@@ -9525,7 +9527,7 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
     var ls = x.lines && x.lines.length ? x.lines : [{ product: x.product, batch: x.batch, pallets: x.pallets || 0, parts: x.parts || [], cartons: x.cartons }];
     ls.forEach(function (ln) {
       out.push("");
-      out.push("*" + (ln.product ? ln.product + " – " : "") + "Batch " + ln.batch + "*");
+      out.push("*" + (ln.product ? ln.product + " – " : "") + "Batch " + bt(ln.batch) + "*");
       out.push(num(ln.pallets) + (ln.pallets === 1 ? " pallet" : " pallets") + (ln.parts || []).map(function (p) { return " + " + num(p); }).join("") + " = " + num(ln.cartons) + " cartons");
     });
     out.push(""); out.push("*Total:* " + num(x.cartons) + " cartons"); out.push("*Weight:* " + num(x.kg) + " kg");
@@ -9615,7 +9617,7 @@ html[data-theme="dark"] .gt-more, html[data-theme="dark"] .gt-bl-full { color: #
     function parts() { return String(lo.value).split("+").map(function (x) { return parseInt(x, 10) || 0; }).filter(function (x) { return x > 0; }); }
     function upd() {
       code.value = code.value.replace(/\D/g, ""); pa.value = pa.value.replace(/\D/g, "");
-      full.textContent = code.value ? y + code.value + " " + S.boot.batchEnd : "";
+      full.textContent = code.value ? y + code.value + S.boot.batchEnd : "";
       lp.textContent = ""; parts().forEach(function (x, i) { lp.appendChild(el("span", "gt-part", "Pallet " + (i + 1) + ": " + x)); });
       onChange();
     }

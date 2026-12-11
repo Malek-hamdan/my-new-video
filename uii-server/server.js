@@ -1327,9 +1327,9 @@ function shiftTick(nowMs) {
 // so nobody can put in another time. The guard sees today only; the administrator sees any day and may delete an entry.
 const GATE_PRODUCTS = ["Shrimp", "Dedede", "Tablet", "Chicken", "Other"];
 const GATE_PER_PALLET = 65, GATE_CARTON_KG = 14.4;     // cartons on one pallet, kg of one carton
-// a batch is written 6315 1489: the last digit of the year, the code that changes, and 1489 that never changes
+// a batch is written 63151489: the last digit of the year, the code that changes, and 1489 that never changes
 const GATE_BATCH_END = "1489";
-function gateBatch(code, ts) { return String(new Date(ts).getUTCFullYear() % 10) + code + " " + GATE_BATCH_END; }
+function gateBatch(code, ts) { return String(new Date(ts).getUTCFullYear() % 10) + code + GATE_BATCH_END; }
 const GATE_MAIN = ["receive", "transfer", "edit", "editRef", "delete", "order", "export", "backup", "activity", "users", "approve", "fixQty"];
 function gateDay(ts) { return new Date(ts).toISOString().slice(0, 10); }
 // a new gate entry: to everyone ticked for Gate (not the guard who made it)
