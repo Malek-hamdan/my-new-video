@@ -3908,7 +3908,9 @@ function epiEngine(on, level) {
 function epiAged(on) {
   const H = CINE.hero, u = H.userData;
   if (on) {
-    if (!EPI.oldMat) { EPI.oldMat = u.shell.material; EPI.agedMat = u.shell.material.clone(); Object.assign(EPI.agedMat, { transparent: false, opacity: 1, depthWrite: true }); if ('transmission' in EPI.agedMat) EPI.agedMat.transmission = 0; if (EPI.agedMat.color) EPI.agedMat.color.multiply(new THREE.Color(0.8, 0.78, 0.74)); EPI.agedMat.roughness = 0.75; if ('clearcoat' in EPI.agedMat) EPI.agedMat.clearcoat = 0.1; }
+    // the story's own blue ball, faded by the years (never the skin the player has on: a glass or patterned skin made it see-through or pale)
+    if (!EPI.oldMat) { EPI.oldMat = u.shell.material; EPI.agedMat = new THREE.MeshStandardMaterial({ color: 0x4a6fae, roughness: 0.72, metalness: 0.05 }); }
+    else EPI.oldMat = u.shell.material;
     u.shell.material = EPI.agedMat; u.shell.add(EPI.scuff); u.body.add(EPI.plaster);
   } else if (EPI.oldMat) { u.shell.material = EPI.oldMat; u.shell.remove(EPI.scuff); u.body.remove(EPI.plaster); }
 }
@@ -4193,7 +4195,10 @@ function cineStop() {
 }
 function cineStep(dt) {
   const sc = CINE.sc;
-  CINE.t = CINE.src && AC && AC.state === 'running' ? Math.max(0, AC.currentTime - CINE.t0) : CINE.t + dt;
+  // the scene runs on smooth frame time, nudged gently toward the song: on phones the audio clock moves in uneven
+  // steps, and following it directly made everything (the plane above all) judder
+  { const au = CINE.src && AC && AC.state === 'running' ? Math.max(0, AC.currentTime - CINE.t0) : null, pr = CINE.t + dt;
+    CINE.t = au == null ? pr : Math.abs(au - pr) > 0.3 ? au : pr + clamp(au - pr, -dt * 0.15, dt * 0.15); }
   CINE.dt = dt;
   const hands = CINE.hero.userData.hands, before = hands.map(h => h.position.clone());
   for (const a of [CINE.hero, CINE.shadow]) { const b = a.userData.body, u = a.userData; b.scale.set(1, 1, 1); b.rotation.x -= u.offX || 0; b.rotation.z -= u.offZ || 0; u.offX = u.offZ = 0; }
