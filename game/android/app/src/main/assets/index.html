@@ -3970,16 +3970,13 @@ const CINE_EPILOGUE = {
     if (s > 0) {
       const free = sstep(4, 7, s) * (1 - sstep(178, 180, s));
       // the stick asks for a sideways and a climbing speed; the plane has weight, so it answers slowly and, let go, it carries on that way and eases back level
-      // the edges of the sky cushion the plane: the push toward an edge fades over the last stretch before it,
-      // so it eases to a stop there instead of bumping into a hard line
-      const ease = (v, want, lo, hi, room) => want < 0 ? want * clamp((v - lo) / room, 0, 1) : want * clamp((hi - v) / room, 0, 1);
-      const back = (v, lo, hi) => v < lo ? (lo - v) * 0.8 : v > hi ? (hi - v) * 0.8 : 0;
-      const yLo = -Math.min(alt * 0.7, 40), yHi = 20;
-      let vxT = ease(EPI.px, I.tx * 15 * free, -30, 30, 10) + back(EPI.px, -30, 30), vyT = ease(EPI.py, I.ty * 6.5 * free, yLo, yHi, 8) + back(EPI.py, yLo, yHi);
-      if (free < 1) { vxT -= EPI.px * 0.35 * (1 - free); vyT -= EPI.py * 0.35 * (1 - free); }   // the ending: back to the middle, softly
+      // the sky is open: no walls left, right, up or down; only the ground itself, met softly a few metres above it
+      const floor = Math.min(0, 4 - alt), gap = EPI.py - floor;   // height above the lowest it may fly (never below its own take-off path)
+      let vxT = I.tx * 15 * free, vyT = I.ty * 6.5 * free;
+      if (vyT < 0) vyT *= clamp(gap / 25, 0, 1);
       EPI.vx += (vxT - EPI.vx) * (1 - Math.exp(-dt * (I.tx ? 0.95 : 0.6))); EPI.vy += (vyT - EPI.vy) * (1 - Math.exp(-dt * (I.ty ? 1.0 : 0.65)));
       EPI.px += EPI.vx * dt; EPI.py += EPI.vy * dt;
-      if (EPI.py < -alt * 0.85) { EPI.py = -alt * 0.85; EPI.vy = Math.max(EPI.vy, 0); }   // never into the ground (only right after take-off can it get this low)
+      if (EPI.py < floor) { EPI.py = floor; EPI.vy = Math.max(EPI.vy, 0); }   // never into the ground
       px = EPI.px; py = alt + EPI.py;
       // bank into the turn and nose up into the climb, then settle back slowly
       const kr = 1 - Math.exp(-dt * 1.4);
@@ -4051,7 +4048,7 @@ const CINE_EPILOGUE = {
       const k = sstep(0, 6, s), side = [P.position.x - 22, 3 + P.position.y * 0.5, P.position.z + 6], back = [P.position.x, P.position.y + 4.2, P.position.z + 17];
       cp = mix3(mix3([hp.x - 3.5, 3.2, hp.z + 9], side, sstep(0, 1.6, s)), back, sstep(2, 6, s)); cl = [P.position.x, P.position.y + 1.2, P.position.z - 6 * k];
     } else if (s < 180) {   // behind the plane, leaning into the turns
-      cp = [P.position.x * 0.85, P.position.y + 4.2 - EPI.vy * 0.15, P.position.z + 17]; cl = [P.position.x, P.position.y + 1, P.position.z - 12];
+      cp = [P.position.x - EPI.vx * 0.3, P.position.y + 4.2 - EPI.vy * 0.15, P.position.z + 17];  cl = [P.position.x, P.position.y + 1, P.position.z - 12];   // (it follows however far the plane goes)
     } else {   // the camera stops; the plane flies on into the sunset
       if (!EPI.free) EPI.free = { p: EPI.camP.slice() };
       cp = EPI.free.p; cl = [P.position.x, P.position.y + 1.5, P.position.z];
