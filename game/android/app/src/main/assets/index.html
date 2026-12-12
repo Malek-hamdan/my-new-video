@@ -374,6 +374,7 @@ h1{font-size:38px;margin:0;line-height:1.3;background:linear-gradient(90deg,#4cc
       <small id="fpsNote"></small>
     </div>
   </div>
+  <button class="btn alt" id="setFlight">✈️ Fly the last flight</button>
   <small class="credits">Credits · Airplane: “Cesna Airplane” by Hardy Noer (CC BY 4.0) · Sky: Poly Haven (CC0)</small>
   <button class="btn" id="setClose">Done</button>
 </div>
@@ -2291,6 +2292,8 @@ $('openStory').onclick = () => {
 };
 for (const id of ['askSame', 'askOther']) $(id).onclick = () => { const m = $(id).dataset.m; save('rb_spark', m); S.sparkMode = m; $('sparkAsk').classList.add('hidden'); storyGo(); };
 $('resClose').onclick = () => { $('stResume').classList.add('hidden'); if (S.phase === 'over') $('over').classList.remove('hidden'); };
+// straight into the story's last scene: the run to the plane and the flight, to play it again any time
+$('setFlight').onclick = () => { ac(); $('setClose').click(); cinePlay('epilogue', () => { menuUI(); $('menu').classList.remove('hidden'); }); };
 $('askClose').onclick = () => $('sparkAsk').classList.add('hidden');   // the intro only the first time; after that, straight to your next stage
 $('stBack').onclick = () => { $('story').classList.add('hidden'); menuUI(); $('menu').classList.remove('hidden'); };
 $('stList').onclick = e => { const b = e.target.closest('[data-st]'); if (b && !b.disabled) playStage(+b.dataset.st); };
@@ -4866,7 +4869,8 @@ function render() {
   const glide = (S.world === 'drop' && S.launched) || (rhythm && time - (S.rhythmT || -9) < 1.6);
   if (!S.camP) { S.camP = new THREE.Vector3(); S.camL = new THREE.Vector3(); }
   // (smoothed relative to the ball, so it never trails behind while the ball falls)
-  const bp = ballGroup.position, rp = camera.position.clone().sub(bp), rl = look.clone().sub(bp);
+  // among the tiles the reference is the ground under the ball, not the ball: the ball hops, the camera must not
+  const bp = rhythm ? Wp(b.x, R, b.z) : ballGroup.position.clone(), rp = camera.position.clone().sub(bp), rl = look.clone().sub(bp);
   if (glide) {
     const k = 1 - Math.exp(-(S.dt || 0.016) * 4.5);
     S.camP.lerp(rp, k); S.camL.lerp(rl, k);
