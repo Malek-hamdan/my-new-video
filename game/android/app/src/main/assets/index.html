@@ -873,7 +873,7 @@ function menuUI() {
 // balls are looks only; the Royal Crown also opens the secret Golden Kingdom
 const BALLS = [['classic', 'Classic', 'common', 0], ['ice', 'Ice', 'common', 200], ['chess', 'Chess', 'common', 300], ['gold', 'Gold', 'rare', 400],
   ['neon', 'Neon', 'rare', 500], ['lava', 'Lava', 'epic', 700], ['earth', 'Earth', 'epic', 800], ['disco', 'Disco', 'epic', 900],
-  ['galaxy', 'Galaxy', 'legend', 1000], ['diamond', 'Diamond', 'legend', 2500], ['royal', 'Royal Crown', 'royal', 10000]];
+  ['turkey', 'Türkiye', 'epic', 850], ['galaxy', 'Galaxy', 'legend', 1000], ['diamond', 'Diamond', 'legend', 2500], ['royal', 'Royal Crown', 'royal', 10000]];
 const RARITY = { common: ['#9fb3d1', 'COMMON'], rare: ['#4cc9f0', 'RARE'], epic: ['#c77dff', 'EPIC'], legend: ['#ffd166', 'LEGENDARY'], royal: ['#ffd166', '👑 ROYAL'] };
 const WORLD_RAR = { ice: 'rare', lava: 'epic', neon: 'epic', space: 'legend', golden: 'royal' };
 let shopTab = 'balls';
@@ -1997,8 +1997,18 @@ const SKINS = {
     for (let x = 32; x < w; x += 64) { const c = ['#e0115f', '#4cc9f0', '#7ae582', '#c77dff'][(x / 64 | 0) % 4]; g.fillStyle = g.shadowColor = c; g.shadowBlur = 14;
       for (const [dx, y, r] of [[0, h / 2, 10], [-32, h * 0.2, 6], [-32, h * 0.8, 6]]) { g.beginPath(); g.arc(x + dx, y, r, 0, 6.28); g.fill(); } } });
     return new THREE.MeshPhysicalMaterial({ map: t, metalness: 0.85, roughness: 0.18, clearcoat: 1, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.18, envMap: studioEnv(), envMapIntensity: 1.4 }); } };
+// Türkiye: the red flag, the white crescent and star on both sides of the ball
+SKINS.turkey = () => new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, envMap: studioEnv(), envMapIntensity: 0.7, map: skinTex(512, 256, (g, w, h) => {
+  g.fillStyle = '#e30a17'; g.fillRect(0, 0, w, h);
+  for (const cx of [w * 0.25, w * 0.75]) {
+    const cy = h / 2, r = 46;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx - 26, cy, r, 0, 6.3); g.fill();
+    g.fillStyle = '#e30a17'; g.beginPath(); g.arc(cx - 14, cy, r * 0.8, 0, 6.3); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 9.5 : 24, a = k * Math.PI / 5; g.lineTo(cx + 40 + rr * Math.cos(a), cy + rr * Math.sin(a)); } g.fill();
+  }
+}) });
 SKINS.spark = () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });   // the real Spark is drawn in its place (sparkRender)
-const SKIN_LIGHT = { spark: 0xffc060, classic: 0x4cc9f0, ice: 0xbde0fe, chess: 0xffffff, gold: 0xffb800, neon: 0xff4fd8, lava: 0xff6a00, earth: 0x4cc9f0, disco: 0xe8e6ff, galaxy: 0xc77dff, diamond: 0xffffff, royal: 0xffd166 };
+const SKIN_LIGHT = { spark: 0xffc060, classic: 0x4cc9f0, ice: 0xbde0fe, chess: 0xffffff, gold: 0xffb800, neon: 0xff4fd8, lava: 0xff6a00, earth: 0x4cc9f0, disco: 0xe8e6ff, galaxy: 0xc77dff, diamond: 0xffffff, royal: 0xffd166, turkey: 0xff3b4e };
 const skinMats = {};
 function applySkin() {
   if (!ballMesh) return;
